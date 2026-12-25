@@ -42,7 +42,7 @@ The backend implements this; the frontend relies on it. Change it here first, th
 While `must_change_password` is true, only me, password and logout work.
 
 ## Sign-up
-Off unless the server has `DENTAL_SIGNUP=1`. At most 10 tries an hour per address.
+Off unless the server has `DENTAL_SIGNUP=1`, or as set on the admin page. At most 10 tries an hour per address.
 
 | Route | Who | Body | Returns |
 |---|---|---|---|
@@ -179,3 +179,19 @@ A patient opens a private link, with no password: `https://<site>/my#<token>`. T
 **PortalVisit** `{id, kind, starts_at, ends_at, status, dentist, branch, branch_phone?, treatments: [name], can_move, can_cancel, change_deadline, request?: {id, kind, wanted_start?}}`
 Never shown in the portal: phone, email, notes, complaint, medical alerts, money, or anyone else's name.
 Patient changes are written with actor `patient`, and staff see them in the visit's history. Staff routes reject the portal cookie, and portal routes reject the staff cookie.
+
+## Control
+Our own page, `/admin`, to look after every clinic's plan. Its login has nothing to do with a clinic: own table, own cookie `dental_control` (sent only to these routes, 12 hours), made with `python -m app.cli create-admin`. Only here does the API show clinic ids. It never shows patients.
+
+| Route | Who | Body | Returns |
+|---|---|---|---|
+| POST /control/login | anyone, rate limited | `username, password` | `{username}`, and sets the cookie |
+| POST /control/logout | admin | | 204 |
+| GET /control/clinics | admin | | `[ClinicRow]` |
+| PUT /control/clinics/{id}/plan | admin | `tier` (small letters), `paid_until` (date or null = no end), `grace_days` (0-60) | ClinicRow. To pause: yesterday and 0 days |
+| POST /control/clinics/{id}/reset-owner | admin | | `{username, temporary_password}`, shown once; the owner is signed out and must choose a new one |
+| GET /control/signup | admin | | `{open}` |
+| PUT /control/signup | admin | `open` | `{open}` |
+
+**ClinicRow** `{id, name, created_at, tier, paid_until?, grace_days, status, owner?, username?, phone?, email?, last_login?}` with the first active owner.
+Every change is kept in `control_log`.

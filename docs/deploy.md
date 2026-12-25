@@ -1,6 +1,12 @@
 # Putting the clinic app online
 
-**Not finished yet:** no hosting company is chosen, so the last step of a deploy stops with an error on purpose. Everything before it is ready to use.
+**Now:** the app runs on the Lightsail server `dantra-1` in Mumbai, installed by hand from the files in `deploy/`. The Deploy button is not connected to it yet, so its last step stops with an error on purpose.
+
+## The server today
+Everything is in `/opt/dantra`: `compose.yml`, `Caddyfile`, `backup.sh`, `app.env` (the settings, only there) and `src` (the code). Log in with the key `dantra-lightsail`, user `ubuntu`.
+- **Update by hand:** back up with `./backup.sh`, replace `src` with the new code, then `docker build -t dantra:local src && docker compose up -d`.
+- **Emails:** the service `dental-emails` sends them. Its settings are in `email.env`, only on the server: the Gmail app password and `DENTAL_EMAIL_CLINICS`, the clinic numbers that may send (now `1`). After a change: `docker compose up -d emails`. To see problems: `docker logs dental-emails`.
+- **Backups:** the database every night at 2 AM Pakistan time (14 days, on the server), and a snapshot of the whole server every night (7 days, outside it).
 
 ## What runs when
 | File | Starts | Does |

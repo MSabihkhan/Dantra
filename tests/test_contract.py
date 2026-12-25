@@ -72,6 +72,10 @@ def test_roles_on_every_route(app):
     for method, path, who in ROUTES:
         if who in ("anyone", "patient") or who.startswith("anyone") or path == "/auth/logout":
             continue
+        if who == "admin":  # a clinic's login means nothing there
+            for person in people.values():
+                refused(person.request(method, "/api/v1" + re.sub(r"\{\w+\}", "999", path)), "not_logged_in")
+            continue
         for letter, person in people.items():
             answer = person.request(method, "/api/v1" + re.sub(r"\{\w+\}", "999", path))
             code = answer.json().get("error", {}).get("code") if answer.content and "json" in answer.headers.get(
@@ -98,5 +102,7 @@ def test_every_write_needs_the_csrf_header(clinic):
 
 def test_every_query_is_limited_to_the_clinic():
     before_login = {"set_actor", "create_clinic", "list_clinics", "login_user", "session_user", "link_owner",
-                    "portal_session_user"}
+                    "portal_session_user", "save_admin", "admin_login", "admin_session", "admin_failed",
+                    "admin_succeeded", "add_admin_token", "revoke_admin_tokens", "signup_setting", "set_signup",
+                    "add_control_log"}
     assert {name for name, sql in CATALOG._sql.items() if ":clinic" not in sql} == before_login

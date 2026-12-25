@@ -436,6 +436,23 @@ fails(lambda: con.execute(
 fails(lambda: q("create_user", clinic=C2, staff=d1, username="spy", password_hash="x", must_change=1), "FOREIGN KEY",
       "a login for another clinic's staff")
 
+print("control")
+A = one("save_admin", username="boss", password_hash="x")["id"]
+ok(one("save_admin", username="boss", password_hash="y")["id"] == A, "saving the same admin only changes the password")
+q("admin_succeeded", admin=A)
+for _ in range(5):
+    q("admin_failed", admin=A, lock_until=LATER)
+ok(one("admin_login", username="boss")["locked_until"] == LATER, "five wrong passwords lock an admin")
+T = one("add_admin_token", admin=A, token_hash="c1", expires_at=LATER)["id"]
+admin_session = lambda now=NOW: q("admin_session", token_hash="c1", now=now)
+ok(admin_session() and not admin_session(LATER), "an admin session expires")
+q("revoke_admin_tokens", admin=A, token=T)
+ok(not admin_session(), "admin logout")
+ok(one("signup_setting")["signup_open"] is None, "sign-up follows the server until we decide")
+q("set_signup", open=1)
+ok(one("signup_setting")["signup_open"] == 1, "sign-up opened")
+q("add_control_log", admin=A, about=C, action="plan", detail="{}")
+
 unused = set(SQL) - used
 assert not unused, f"queries never run: {unused}"
 print(f"\nAll checks passed; {len(used)} queries ran.")

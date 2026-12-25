@@ -1,6 +1,7 @@
 """Server command line. The database is DENTAL_DB_PATH (see app/core/config.py).
 
 python -m app.cli create-clinic
+python -m app.cli create-admin          our own login for /admin; again with the same name = new password
 python -m app.cli clinics
 python -m app.cli reset-password --username sadia.karim
 python -m app.cli set-subscription --clinic 1 --tier basic --paid-until 2027-12-31
@@ -29,6 +30,7 @@ from app.core.unit_of_work import UnitOfWork
 from app.demo import PASSWORD, build_demo
 from app.modules.clinic.schemas import Username
 from app.modules.clinic.service import ClinicService
+from app.modules.control.service import ControlService
 
 
 def _ask(label: str, kind, prompt=input) -> str:
@@ -50,6 +52,16 @@ def create_clinic(settings: Settings, args) -> None:
     with closing(database.connect()) as con:
         principal = ClinicService.create_clinic(con, clinic, branch, owner, username, password)
     print(f"Created clinic {principal.clinic_id}, {clinic}. {username} can log in now.")
+
+
+def create_admin(settings: Settings, args) -> None:
+    username = _ask("Admin username", Username)
+    password = _ask("Password (at least 10 characters)", NewPassword, getpass)
+    if getpass("Password again: ") != password:
+        raise SystemExit("The passwords are different. Nothing was saved.")
+    with closing(_open(settings)) as con:
+        ControlService.save_admin(con, username, password)
+    print(f"{username} can log in at /admin now.")
 
 
 def _open(settings: Settings) -> sqlite3.Connection:
@@ -123,6 +135,8 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(required=True)
 
     commands.add_parser("create-clinic", help="first clinic, branch and owner").set_defaults(run=create_clinic)
+
+    commands.add_parser("create-admin", help="our own login for the admin page").set_defaults(run=create_admin)
 
     commands.add_parser("clinics", help="every clinic, its plan and contact").set_defaults(run=clinics)
 

@@ -60,7 +60,7 @@ def test_other_clinics_records_are_not_found(app, clinic, sql):
         "POST /change-requests/{}/accept": (request, {}),
         "POST /change-requests/{}/decline": (request, {}),
     }
-    assert set(paths) == {f"{m} {same(p)}" for m, p, who in ROUTES if "{" in p and who != "patient"}
+    assert set(paths) == {f"{m} {same(p)}" for m, p, who in ROUTES if "{" in p and who not in ("patient", "admin")}
     before = sql("select count(*) as n from platform_audit_log")
     for route, (ids, body) in paths.items():
         method, path = route.split(" ")
@@ -116,8 +116,8 @@ def test_lists_show_only_the_own_clinic(app, clinic):
     clinic.pay((clinic.job(patient), 100))
     visit = clinic.book(patient)
     b = Clinic(app, "other")
-    for method, path, _ in ROUTES:
-        if method == "GET" and "{" not in path and not path.startswith("/portal"):
+    for method, path, who in ROUTES:
+        if method == "GET" and "{" not in path and who not in ("patient", "admin"):
             answer = b.owner.get("/api/v1" + path, params={
                 "branch_id": b.branch, "day": MONDAY, "from": "2020-01-01", "to": MONDAY, "q": "", "minutes": 30,
                 "dentist_id": b.dentist_id, "table": "sched_sessions", "row_id": visit})

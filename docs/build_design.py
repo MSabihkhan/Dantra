@@ -123,7 +123,7 @@ checkup = figure(900, 150, "".join([
 # Table cards, read from the real database
 MODULES = [("core", "01_core"), ("patient", "02_patients"), ("catalog", "03_catalog"), ("clinical", "04_clinical"),
            ("sched", "05_scheduling"), ("bill", "06_billing"), ("followup", "07_followups"),
-           ("platform", "08_platform"), ("auth", "09_auth"), ("portal", "10_portal")]
+           ("platform", "08_platform"), ("auth", "09_auth"), ("portal", "10_portal"), ("signup", "11_signup"), ("control", "12_control")]
 cards = ""
 for prefix, filename in MODULES:
     rows = con.execute("select name, type from sqlite_master where type in ('table','view') "
@@ -151,6 +151,7 @@ FEATURES = {
     "Billing and finance": "take_payment receipt_for_key remember_key refund void_payment get_payment day_payments patient_payments receipt patient_statement outstanding_dues add_expense day_expenses daily_summary daily_visits close_cash_day get_closing monthly_profit",
     "Follow-ups": "add_followup create_dues_followups due_followups get_followup close_followup",
     "Logins": "create_user login_user session_user user_profile login_failed login_succeeded create_token revoke_token revoke_tokens set_password reset_login set_two_step use_two_step_code",
+    "Our admin page (never a clinic)": "save_admin admin_login admin_session admin_failed admin_succeeded add_admin_token revoke_admin_tokens signup_setting set_signup add_control_log",
     "Audit, export, add-on hooks": "record_history pilot_visits pilot_refusals export_patients export_payments unsent_events ack_event",
 }
 listed = " ".join(FEATURES.values()).split()

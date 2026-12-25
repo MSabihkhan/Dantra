@@ -21,18 +21,20 @@ values (:clinic, :name, :phone, :role, :takes_patients) returning id;
 -- name: add_signup | Contact email of a clinic that registered itself
 insert into signup_signups (clinic_id, email) values (:clinic, :email) returning clinic_id;
 
--- name: list_clinics | All clinics with their plan and first owner (server command line only)
+-- name: list_clinics | All clinics with their plan, first active owner and last login (only for us, never a clinic)
 select c.id, c.public_id, c.name, c.created_at, s.tier, s.paid_until, s.grace_days, s.limits,
-       o.full_name as owner, o.phone, n.email
+       o.id as owner_id, o.full_name as owner, o.phone, u.username, n.email,
+       (select max(created_at) from auth_tokens where clinic_id = c.id) as last_login
 from core_clinics c join core_subscriptions s on s.clinic_id = c.id
-left join core_staff o on o.id = (select min(id) from core_staff where clinic_id = c.id and role = 'owner')
+left join core_staff o on o.id = (select min(id) from core_staff where clinic_id = c.id and role = 'owner' and active = 1)
+left join auth_users u on u.staff_id = o.id
 left join signup_signups n on n.clinic_id = c.id
 order by c.id;
 
 -- name: clinic_name | The clinic's name
 select name from core_clinics where id = :clinic;
 
--- name: set_subscription | Change a clinic's plan (server command line only)
+-- name: set_subscription | Change a clinic's plan (only for us, never a clinic)
 update core_subscriptions set tier = :tier, paid_until = :paid_until, grace_days = :grace_days, limits = :limits
 where clinic_id = :clinic returning clinic_id;
 
@@ -728,3 +730,43 @@ where clinic_id = :clinic and id = :user returning id;
 -- name: use_two_step_code | Mark a code's time step as used; returns nothing if it was used before
 update auth_users set two_step_last_step = :step
 where clinic_id = :clinic and id = :user and coalesce(two_step_last_step, -1) < :step returning id;
+
+-- ===== Control (us, not a clinic) =====
+
+-- name: save_admin | New admin login, or a new password for that username; also unlocks it
+insert into control_admins (username, password_hash) values (:username, :password_hash)
+on conflict (username) do update set password_hash = excluded.password_hash, failed_tries = 0, locked_until = null
+returning id;
+
+-- name: admin_login | Look up an admin at login
+select id, username, password_hash, locked_until from control_admins where username = :username;
+
+-- name: admin_session | Which admin a session token belongs to; nothing if expired or revoked
+select t.id as token_id, a.id as admin_id, a.username
+from control_tokens t join control_admins a on a.id = t.admin_id
+where t.token_hash = :token_hash and t.revoked = 0 and t.expires_at > :now;
+
+-- name: admin_failed | Count a wrong try; the fifth one locks the login until :lock_until
+update control_admins
+set locked_until = case when failed_tries >= 4 then :lock_until else locked_until end,
+    failed_tries = case when failed_tries >= 4 then 0 else failed_tries + 1 end
+where id = :admin returning id;
+
+-- name: admin_succeeded | Forget the wrong tries
+update control_admins set failed_tries = 0, locked_until = null where id = :admin returning id;
+
+-- name: add_admin_token | Start an admin session (only the hash is stored)
+insert into control_tokens (admin_id, token_hash, expires_at) values (:admin, :token_hash, :expires_at) returning id;
+
+-- name: revoke_admin_tokens | Log out one session, or every session of the admin when :token is empty
+update control_tokens set revoked = 1
+where admin_id = :admin and (:token is null or id = :token) and revoked = 0 returning id;
+
+-- name: signup_setting | Our sign-up switch; empty = as the server was started
+select signup_open from control_settings where id = 1;
+
+-- name: set_signup | Open or close sign-up for new clinics
+update control_settings set signup_open = :open where id = 1 returning id;
+
+-- name: add_control_log | Remember what an admin changed
+insert into control_log (admin_id, clinic_id, action, detail) values (:admin, :about, :action, :detail) returning id;

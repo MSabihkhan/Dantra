@@ -5,7 +5,8 @@ DENTAL_FILES_DIR      X-rays and photos, never inside the web root   default db/
 DENTAL_SECURE_COOKIE  0 only for local development without HTTPS      default 1
 DENTAL_PORTAL_SECRET  32+ random characters that sign patient links;  default none = patient portal off
 DENTAL_SITE_URL       https://clinic.example.com, for patient links  default the address staff are using
-DENTAL_SIGNUP         1 lets new clinics register themselves          default 0
+DENTAL_SIGNUP         1 lets new clinics register themselves,         default 0
+                      until the switch on the admin page is used
 DENTAL_TRIAL_DAYS     free days for a clinic that registers itself    default 14
 DENTAL_DEV            1 shows the interactive API docs at /api/docs   default 0
 """

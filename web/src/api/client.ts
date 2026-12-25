@@ -89,8 +89,8 @@ async function request<T>(method: string, path: string, options: { query?: Query
 
   if (!response.ok) {
     const error = await readError(response)
-    // A patient's expired link must never touch the staff login.
-    const isStaffCall = !path.startsWith('/portal/')
+    // A patient's expired link, or our admin login, must never touch the staff login.
+    const isStaffCall = !path.startsWith('/portal/') && !path.startsWith('/control/')
     if (
       isStaffCall &&
       (error.code === 'not_logged_in' ||

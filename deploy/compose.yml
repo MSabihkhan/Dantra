@@ -1,0 +1,34 @@
+# The live server: /opt/dantra on dantra-1. See docs/deploy.md.
+# Only Caddy is open to the internet; it gets the HTTPS certificate by itself.
+services:
+  app:
+    image: ${IMAGE:-dantra:local}
+    container_name: dental
+    restart: unless-stopped
+    env_file: app.env
+    environment:
+      FORWARDED_ALLOW_IPS: "*"  # safe here: nobody can reach the app except through Caddy
+    volumes: [data:/data]
+  emails:  # reminders and booking emails; only this service gets the Gmail password
+    image: ${IMAGE:-dantra:local}
+    container_name: dental-emails
+    command: ["python", "addons/appointment_emails/run.py"]
+    restart: unless-stopped
+    init: true
+    healthcheck: {disable: true}  # the image's check asks the web app, which does not run here
+    depends_on: {app: {condition: service_healthy}}
+    env_file: [app.env, email.env]
+    volumes: [data:/data]
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE: ${SITE:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes:
+  data:
+    name: dental_data
+  caddy:

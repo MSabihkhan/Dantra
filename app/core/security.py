@@ -24,6 +24,7 @@ from app.core.unit_of_work import UnitOfWork
 
 COOKIE = "dental_session"
 PORTAL_COOKIE = "dental_portal"
+CONTROL_COOKIE = "dental_control"
 SESSION_HOURS = 12
 
 # ----- Passwords -----
@@ -155,8 +156,15 @@ def portal_principal(con: sqlite3.Connection, session: str | None) -> Principal:
         read_only=subscription_status(user["paid_until"], user["grace_days"]) == "read_only")
 
 
+def current_admin(request: Request, con: Connection) -> Principal:
+    """One of us. Belongs to no clinic (0), so a clinic's data cannot be read with it."""
+    admin = _session(con, "admin_session", request.cookies.get(CONTROL_COOKIE), "not_logged_in")
+    return Principal(staff_id=None, clinic_id=0, role="admin", user_id=admin["admin_id"], token_id=admin["token_id"])
+
+
 CurrentPrincipal = Annotated[Principal, Depends(current_principal)]
 CurrentPatient = Annotated[Principal, Depends(current_patient)]
+CurrentAdmin = Annotated[Principal, Depends(current_admin)]
 
 
 class Guard:
@@ -173,6 +181,11 @@ class PatientGuard(Guard):
         PermissionPolicy.require(principal, self.permission)
 
 
+class AdminGuard(Guard):
+    def __call__(self, principal: CurrentAdmin) -> None:
+        PermissionPolicy.require(principal, self.permission)
+
+
 def allow(permission: str) -> list:
     """Goes on every route: dependencies=allow("patients")"""
     return [Depends(Guard(permission))]
@@ -180,6 +193,10 @@ def allow(permission: str) -> list:
 
 def allow_patient() -> list:
     return [Depends(PatientGuard("portal"))]
+
+
+def allow_admin() -> list:
+    return [Depends(AdminGuard("control"))]
 
 
 def provide(service_class: type, who=current_principal):

@@ -20,6 +20,7 @@ from app.modules.billing.router import router as billing
 from app.modules.catalog.router import router as catalog
 from app.modules.clinic.router import router as clinic
 from app.modules.clinical.router import router as clinical
+from app.modules.control.router import router as control
 from app.modules.followups.router import router as followups
 from app.modules.patients.router import router as patients
 from app.modules.portal.router import router as portal
@@ -46,7 +47,7 @@ class WebApp(StaticFiles):
             return await super().get_response("index.html", scope)
 
 
-OPEN_ROUTES = {"/api/v1/auth/login", "/api/v1/signup", "/api/v1/portal/session", "/api/v1/health",
+OPEN_ROUTES = {"/api/v1/auth/login", "/api/v1/signup", "/api/v1/portal/session", "/api/v1/control/login", "/api/v1/health",
                "/api/docs", "/api/openapi.json"}
 
 
@@ -82,7 +83,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_middleware(SafetyMiddleware, https=settings.secure_cookie, docs_path=docs)
     app.add_exception_handler(HTTPException, handle_http)
     app.add_exception_handler(RequestValidationError, handle_validation)
-    for router in (health, auth, signup, clinic, patients, catalog, clinical, scheduling, billing, followups, portal, admin):
+    for router in (health, auth, signup, clinic, patients, catalog, clinical, scheduling, billing, followups, portal, admin, control):
         app.include_router(router, prefix="/api/v1")
     refuse_unguarded_routes(app)
     if settings.web_dir.is_dir():

@@ -22,8 +22,10 @@ Short record. Update it when a decision changes. Visual version: [docs/db-design
 | 2026-12-25 | A checkup can be skipped only with a written reason, which is logged | Paper patients already mid-treatment, or checked elsewhere |
 | 2026-12-25 | Patients see their visits and *request* a move or cancel; staff accept or decline | Sabih's call. A request holds no slot; accepting runs the clash rules |
 | 2026-12-25 | Appointment emails are a separate add-on (`addons/appointment_emails`), **not connected yet** | Reads the clinic database read-only and keeps its own log. Superseded by the next row |
-| 2026-12-25 | **Emails go out from flowmentix.work@gmail.com** through `addons/appointment_emails/run.py`, only for clinics listed in `DENTAL_EMAIL_CLINICS` | Sabih's choice of address. The list stops a fake sign-up from sending mail in our name. Off until the Gmail app password is in `.env` |
-| 2026-12-25 | **CI/CD on GitHub Actions**: tests on every push, deploy only by hand, one Docker image. See `docs/deploy.md` | No host chosen yet, so the last deploy step fails on purpose. Neither the image nor the workflows have run yet |
+| 2026-12-25 | **Emails go out from flowmentix.work@gmail.com** through `addons/appointment_emails/run.py`, only for clinics listed in `DENTAL_EMAIL_CLINICS` | Sabih's choice of address. The list stops a fake sign-up from sending mail in our name. Running on `dantra-1` since 2026-12-25 as its own service, for clinic 1 |
+| 2026-12-25 | **CI/CD on GitHub Actions**: tests on every push, deploy only by hand, one Docker image. See `docs/deploy.md` | CI passes. The Deploy button is not connected to the server yet, so its last step fails on purpose |
+| 2026-12-25 | **Test server: AWS Lightsail `dantra-1`, Mumbai, 1 GB, $7 a month from credit**, not ECS | SQLite needs one app and one permanent disk; ECS is for many copies. The AWS free plan ends 2027-02-05: upgrade before then or the account closes. Sign-up is off there |
+| 2026-12-25 | **Our admin page at `/admin`**: every clinic's plan, pause, owner password reset, and the sign-up switch. Own logins and cookie, made with `python -m app.cli create-admin` | Clinics cannot reach it and it never shows patients. Pausing = an end date of yesterday with no extra days, so no new status was needed. Changes are kept in `control_log`. No 2-step login on it yet |
 | 2026-12-25 | On a server, set `FORWARDED_ALLOW_IPS` to the HTTPS proxy's address. Changes to tables on a live database are run by hand, after a backup | Without it all users share one login limit. The app only creates a missing database |
 | 2026-12-25 | **Patients can move or cancel visits themselves** from their private link, choosing only free slots | Sabih's call; replaces "requests only". Per clinic: move and cancel each set to self / request / off |
 | 2026-12-25 | Online changes stop a set number of hours before the visit (default 24); reminder time is also a setting | Sabih's call. Both start at 24 for now, so the reminder arrives as online changes close; the email then says to call |
@@ -52,8 +54,8 @@ Backend `app/`, screens `web/`, email add-on `addons/`. Shared contract: [docs/a
 - One server gives both the screens and the API, so a clinic needs one web link.
 
 ## Before a pilot goes online
-- Sign-up: write terms and a privacy policy and link them on the form, then set `DENTAL_SIGNUP=1`. Add the app's address as a button on the website.
-- A database made before sign-up existed needs `db/schema/11_signup.sql` run on it once.
+- Sign-up: write terms and a privacy policy and link them on the form, then open sign-up on the admin page. Add the app's address as a button on the website.
+- A database made before sign-up existed needs `db/schema/11_signup.sql` run on it once; one made before the admin page needs `12_control.sql`.
 - Real HTTPS address. Set `DENTAL_PORTAL_SECRET` (32+ random characters; without it the patient page is off) and `DENTAL_SITE_URL`.
 - Keep `DENTAL_SECURE_COOKIE` at 1. Run **one** server process: login limits are kept in memory.
 - Needs a server with a permanent disk, because SQLite and the X-rays are files.
@@ -62,8 +64,8 @@ Backend `app/`, screens `web/`, email add-on `addons/`. Shared contract: [docs/a
 
 ## Known gaps
 - Sign-up does not check that the email or phone is real, because it sends no confirmation. Only a limit of 10 tries an hour per address holds back fake clinics.
-- An owner who forgets their password cannot reset it alone: `python -m app.cli reset-password --username ...`, after calling them back.
-- Paying is by hand: after payment run `set-subscription`.
+- An owner who forgets their password cannot reset it alone: reset it on `/admin`, after calling them back.
+- Paying is by hand: after payment extend the plan on `/admin`.
 - The patient page does not show staff's answer to a request; staff send it by WhatsApp.
 - A wrong finding on the tooth chart cannot be removed yet.
 - A checkup that needs no treatment stays on the "needs a treatment" list.
@@ -104,7 +106,7 @@ python -m app.cli demo
 ```powershell
 $env:DENTAL_DB_PATH="db/demo.db"; $env:DENTAL_SECURE_COOKIE="0"; $env:DENTAL_SIGNUP="1"; python -m uvicorn app.main:app --port 8000
 ```
-A real clinic signs up at `/signup`, or starts with `python -m app.cli create-clinic`. `python -m app.cli clinics` lists every clinic with its contact and plan. After changing `web/`, run `npm run build` there.
+A real clinic signs up at `/signup`, or starts with `python -m app.cli create-clinic`. `/admin` lists every clinic; make its login with `python -m app.cli create-admin`. After changing `web/`, run `npm run build` there.
 
 Tests:
 ```powershell

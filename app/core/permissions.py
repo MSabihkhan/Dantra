@@ -40,6 +40,7 @@ class PermissionPolicy:
         "followups.dues": {"owner", "receptionist"},
         "reports": {"owner"},
         "portal": {"patient"},  # and nothing else is open to patients
+        "control": {"admin"},  # us, not a clinic; and nothing else is open to an admin
     }
 
     @classmethod

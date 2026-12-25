@@ -21,6 +21,7 @@ const RequestsPage = lazy(() => import('@/features/requests/requests-page'))
 const SettingsPage = lazy(() => import('@/features/settings/settings-page'))
 const ReportsPage = lazy(() => import('@/features/reports/reports-page'))
 const MorePage = lazy(() => import('@/features/more/more-page'))
+const ControlPage = lazy(() => import('@/features/control/control-page'))
 const PortalPage = lazy(() => import('@/features/portal/portal-page'))
 
 /** Usually a new version was put online while this tab was open. Reloading fixes that. */
@@ -43,6 +44,8 @@ export const router = createBrowserRouter([
     children: [
       // Patients. Never behind the staff login.
       { path: '/my', element: <PortalPage /> },
+      // Us. Its own login, not a clinic's.
+      { path: '/admin', element: <ControlPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
       { element: <RequireLogin passwordPage />, children: [{ path: '/change-password', element: <ChangePasswordPage /> }] },

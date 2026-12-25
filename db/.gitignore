@@ -1,0 +1,5 @@
+# Real clinic data never goes into git.
+*.db
+*.db-wal
+*.db-shm
+files/

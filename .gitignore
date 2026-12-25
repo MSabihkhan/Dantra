@@ -1,0 +1,7 @@
+db/dev.db
+__pycache__/
+website/
+.env
+sound effects/
+video/
+db/emails.db*

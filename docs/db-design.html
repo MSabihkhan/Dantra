@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dental database v1 design</title>
+<meta name="claude:search" content="Design plan for a dental clinic database: module map, table relationships, appointment clash rules, and the SQL for each feature.">
+<style>
+:root{--bg:#f6f8f8;--fg:#14272b;--muted:#587076;--card:#fff;--edge:#cfdcde;--hot:#0d7d77}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1719;--fg:#e4eeef;--muted:#93aaaf;--card:#172225;--edge:#2c3d41;--hot:#4fc4bc}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 16px 64px}
+h1{font-size:28px;margin:0 0 4px} h2{margin:40px 0 8px;font-size:21px;border-bottom:2px solid var(--hot);padding-bottom:4px}
+h3{margin:24px 0 8px;font-size:16px;text-transform:capitalize} p{color:var(--muted);margin:6px 0}
+a{color:var(--hot)} figure{margin:12px 0} figcaption{color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto} svg{width:100%;height:auto;color:var(--muted)}
+.box{fill:var(--card);stroke:var(--edge);stroke-width:1.5} .hot{stroke:var(--hot);stroke-width:2.5}
+.t{fill:var(--fg);font:600 13px system-ui;text-anchor:middle} .s{fill:var(--muted);font:11px system-ui;text-anchor:middle}
+.line{fill:none;stroke:currentColor;stroke-width:1.4} .dash{stroke-dasharray:5 4}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;align-items:start}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:8px 12px;min-width:0}
+.card h4{margin:0 0 4px;font-size:13px;color:var(--hot)} .card ul{list-style:none;margin:0;padding:0}
+.card li{display:flex;justify-content:space-between;gap:8px;font-size:12px} .card span{color:var(--muted);text-align:right;overflow-wrap:anywhere}
+details{background:var(--card);border:1px solid var(--edge);border-radius:8px;margin:6px 0;padding:6px 12px}
+summary{cursor:pointer} pre{overflow-x:auto;font:12px/1.5 ui-monospace,Consolas,monospace}
+</style></head><body><main>
+<h1>Dental clinic database, v1</h1>
+<p>SQLite now, Postgres after validation. Every table and query below is read from the project files; all 122 queries are exercised by <code>db/test.py</code>.</p>
+<h2>1. Modules</h2><figure><div class="scroll"><svg viewBox="0 0 860 330" style="min-width:688px" role="img" aria-label="Arrows point from a module to the ones built on it. No module reaches back down."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs><rect class="box" x="340" y="10" width="180" height="46" rx="6"/><text class="t" x="430.0" y="30.0">1 core</text><text class="s" x="430.0" y="46.0">clinic, branch, staff</text><rect class="box" x="150" y="90" width="180" height="46" rx="6"/><text class="t" x="240.0" y="110.0">2 patients</text><text class="s" x="240.0" y="126.0">records, files</text><rect class="box" x="530" y="90" width="180" height="46" rx="6"/><text class="t" x="620.0" y="110.0">3 catalog</text><text class="s" x="620.0" y="126.0">price list</text><rect class="box" x="340" y="170" width="180" height="46" rx="6"/><text class="t" x="430.0" y="190.0">4 clinical</text><text class="s" x="430.0" y="206.0">jobs, dental chart</text><rect class="box hot" x="60" y="250" width="200" height="46" rx="6"/><text class="t" x="160.0" y="270.0">5 scheduling</text><text class="s" x="160.0" y="286.0">chairs, hours, sessions</text><rect class="box" x="330" y="250" width="200" height="46" rx="6"/><text class="t" x="430.0" y="270.0">6 billing</text><text class="s" x="430.0" y="286.0">payments, expenses</text><rect class="box" x="600" y="250" width="200" height="46" rx="6"/><text class="t" x="700.0" y="270.0">7 follow-ups</text><text class="s" x="700.0" y="286.0">recalls, dues</text><path class="line" d="M360,56 L260,90" marker-end="url(#a)"/><path class="line" d="M500,56 L600,90" marker-end="url(#a)"/><path class="line" d="M260,136 L375,170" marker-end="url(#a)"/><path class="line" d="M600,136 L485,170" marker-end="url(#a)"/><path class="line" d="M370,216 L180,250" marker-end="url(#a)"/><path class="line" d="M430,216 L430,250" marker-end="url(#a)"/><path class="line" d="M490,216 L680,250" marker-end="url(#a)"/><text class="s" x="430" y="322">8 platform (audit log + event outbox) watches all of the above; WhatsApp, email and calling agents will listen to its events</text></svg></div><figcaption>Arrows point from a module to the ones built on it. No module reaches back down.</figcaption></figure>
+<h2>2. How the main tables connect</h2><figure><div class="scroll"><svg viewBox="0 0 900 350" style="min-width:720px" role="img" aria-label="A visit can cover several jobs and a job can take several visits. Payments and follow-up point to the job."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs><rect class="box" x="10" y="90" width="180" height="52" rx="6"/><text class="t" x="100.0" y="113.0">patient_patients</text><text class="s" x="100.0" y="129.0">who</text><rect class="box" x="10" y="270" width="180" height="52" rx="6"/><text class="t" x="100.0" y="293.0">catalog_procedures</text><text class="s" x="100.0" y="309.0">what the clinic offers</text><rect class="box hot" x="250" y="180" width="170" height="52" rx="6"/><text class="t" x="335.0" y="203.0">clinical_jobs</text><text class="s" x="335.0" y="219.0">treatment + price</text><rect class="box hot" x="680" y="80" width="190" height="52" rx="6"/><text class="t" x="775.0" y="103.0">sched_sessions</text><text class="s" x="775.0" y="119.0">booking = visit</text><rect class="box" x="680" y="180" width="190" height="52" rx="6"/><text class="t" x="775.0" y="203.0">bill_payments</text><text class="s" x="775.0" y="219.0">money in / refund</text><rect class="box" x="680" y="280" width="190" height="52" rx="6"/><text class="t" x="775.0" y="303.0">followup_followups</text><text class="s" x="775.0" y="319.0">call later</text><rect class="box" x="470" y="8" width="180" height="40" rx="6"/><text class="t" x="560.0" y="32.0">core_staff (dentist)</text><rect class="box" x="470" y="82" width="180" height="48" rx="6"/><text class="t" x="560.0" y="103.0">sched_session_jobs</text><text class="s" x="560.0" y="119.0">treatments in a visit</text><rect class="box" x="680" y="8" width="190" height="40" rx="6"/><text class="t" x="775.0" y="32.0">sched_chairs</text><path class="line" d="M190,116 L250,194" marker-end="url(#a)"/><text class="s" x="238" y="146">1 to many</text><path class="line" d="M190,296 L250,218" marker-end="url(#a)"/><text class="s" x="238" y="270">1 to many</text><path class="line" d="M420,188 L470,122" marker-end="url(#a)"/><text class="s" x="420" y="146">1 to many</text><path class="line" d="M680,106 L650,106" marker-end="url(#a)"/><path class="line" d="M420,206 L680,206" marker-end="url(#a)"/><text class="s" x="550" y="199">paid in parts</text><path class="line" d="M420,224 L680,300" marker-end="url(#a)"/><text class="s" x="560" y="253">after it is done</text><path class="line" d="M650,30 L700,80" marker-end="url(#a)"/><text class="s" x="706" y="56">treats</text><path class="line" d="M820,48 L820,80" marker-end="url(#a)"/><text class="s" x="842" y="68">seats</text></svg></div><figcaption>A visit can cover several jobs and a job can take several visits. Payments and follow-up point to the job.</figcaption></figure>
+<h2>3. Checkup first, then treatment</h2><figure><div class="scroll"><svg viewBox="0 0 900 150" style="min-width:720px" role="img" aria-label="The database refuses a job without a completed checkup, and a treatment visit without an open job."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs><rect class="box" x="10" y="20" width="150" height="52" rx="6"/><text class="t" x="85.0" y="43.0">Book a checkup</text><text class="s" x="85.0" y="59.0">complaint required</text><rect class="box" x="195" y="20" width="150" height="52" rx="6"/><text class="t" x="270.0" y="43.0">Checkup completed</text><text class="s" x="270.0" y="59.0">dentist writes notes</text><rect class="box hot" x="380" y="20" width="150" height="52" rx="6"/><text class="t" x="455.0" y="43.0">Staff assign jobs</text><text class="s" x="455.0" y="59.0">treatment + price</text><rect class="box" x="565" y="20" width="150" height="52" rx="6"/><text class="t" x="640.0" y="43.0">Book treatment</text><text class="s" x="640.0" y="59.0">clash rules apply</text><rect class="box" x="750" y="20" width="140" height="52" rx="6"/><text class="t" x="820.0" y="43.0">Patient sees it</text><text class="s" x="820.0" y="59.0">asks to move / cancel</text><path class="line" d="M160,46 L195,46" marker-end="url(#a)"/><path class="line" d="M345,46 L380,46" marker-end="url(#a)"/><path class="line" d="M530,46 L565,46" marker-end="url(#a)"/><path class="line" d="M715,46 L750,46" marker-end="url(#a)"/><path class="line" d="M820,72 L820,110 L640,110 L640,72" marker-end="url(#a)"/><text class="s" x="730" y="126">staff accept or decline</text><path class="line dash" d="M455,110 L455,72" marker-end="url(#a)"/><text class="s" x="455" y="126">checked elsewhere: written reason</text></svg></div><figcaption>The database refuses a job without a completed checkup, and a treatment visit without an open job.</figcaption></figure>
+<p>A change request never moves a visit or holds a slot. Accepting it runs the normal reschedule, so every clash rule applies.</p>
+<h2>4. Booking and clash resolution</h2><figure><div class="scroll"><svg viewBox="0 0 900 450" style="min-width:720px" role="img" aria-label="Clash resolution: the screen warns first, and the database still refuses a bad save."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs><rect class="box" x="20" y="20" width="210" height="46" rx="6"/><text class="t" x="125.0" y="40.0">Pick patient</text><text class="s" x="125.0" y="56.0">checkup, or open treatments</text><rect class="box" x="20" y="100" width="210" height="46" rx="6"/><text class="t" x="125.0" y="120.0">free_slots</text><text class="s" x="125.0" y="136.0">times with a free chair</text><rect class="box" x="20" y="180" width="210" height="46" rx="6"/><text class="t" x="125.0" y="200.0">find_conflicts</text><text class="s" x="125.0" y="216.0">shows every problem</text><rect class="box" x="20" y="260" width="210" height="46" rx="6"/><text class="t" x="125.0" y="280.0">INSERT session</text><text class="s" x="125.0" y="296.0">inside BEGIN IMMEDIATE</text><rect class="box hot" x="345" y="260" width="210" height="46" rx="6"/><text class="t" x="450.0" y="280.0">Database triggers</text><text class="s" x="450.0" y="296.0">last line of defence</text><rect class="box" x="670" y="260" width="210" height="46" rx="6"/><text class="t" x="775.0" y="280.0">Saved: booked</text><text class="s" x="775.0" y="296.0">event + audit row written</text><rect class="box" x="345" y="100" width="210" height="92" rx="6"/><text class="t" x="450.0" y="150.0"></text><text class="t" x="450" y="122">Refused with a code</text><text class="s" x="450" y="141">chair_clash, patient_clash (hard)</text><text class="s" x="450" y="156">dentist_clash, outside_hours (override)</text><text class="s" x="450" y="171">time_off, not_a_dentist (hard)</text><text class="s" x="450" y="186">checkup_needed (hard)</text><rect class="box" x="670" y="100" width="210" height="46" rx="6"/><text class="t" x="775.0" y="120.0">Receptionist chooses</text><text class="s" x="775.0" y="136.0">other time, chair, dentist</text><rect class="box" x="345" y="370" width="210" height="46" rx="6"/><text class="t" x="450.0" y="390.0">Override</text><text class="s" x="450.0" y="406.0">written reason, dentist/hours only</text><path class="line" d="M125,66 L125,100" marker-end="url(#a)"/><path class="line" d="M125,146 L125,180" marker-end="url(#a)"/><path class="line" d="M125,226 L125,260" marker-end="url(#a)"/><path class="line" d="M230,283 L345,283" marker-end="url(#a)"/><text class="s" x="288" y="275">check</text><path class="line" d="M555,283 L670,283" marker-end="url(#a)"/><text class="s" x="612" y="275">passes</text><path class="line" d="M450,260 L450,192" marker-end="url(#a)"/><text class="s" x="470" y="230">fails</text><path class="line" d="M555,123 L670,123" marker-end="url(#a)"/><path class="line" d="M775,100 L775,60 L260,60 L260,123 L230,123" marker-end="url(#a)"/><text class="s" x="520" y="52">try another slot</text><path class="line dash" d="M450,370 L450,306" marker-end="url(#a)"/><text class="s" x="488" y="342">emergency</text></svg></div><figcaption>Clash resolution: the screen warns first, and the database still refuses a bad save.</figcaption></figure><figure><div class="scroll"><svg viewBox="0 0 860 250" style="min-width:688px" role="img" aria-label="The only status changes the database allows. Cancelled and no_show free the slot."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs><rect class="box" x="20" y="90" width="130" height="40" rx="6"/><text class="t" x="85.0" y="114.0">booked</text><rect class="box" x="220" y="20" width="130" height="40" rx="6"/><text class="t" x="285.0" y="44.0">confirmed</text><rect class="box" x="420" y="90" width="130" height="40" rx="6"/><text class="t" x="485.0" y="114.0">arrived</text><rect class="box" x="690" y="90" width="140" height="40" rx="6"/><text class="t" x="760.0" y="114.0">completed</text><rect class="box" x="220" y="180" width="130" height="40" rx="6"/><text class="t" x="285.0" y="204.0">no_show</text><rect class="box" x="690" y="180" width="140" height="40" rx="6"/><text class="t" x="760.0" y="204.0">cancelled</text><path class="line" d="M110,90 L220,48" marker-end="url(#a)"/><path class="line" d="M350,48 L450,90" marker-end="url(#a)"/><path class="line" d="M150,110 L420,110" marker-end="url(#a)"/><text class="s" x="285" y="103">arrives</text><path class="line" d="M550,110 L690,110" marker-end="url(#a)"/><path class="line" d="M85,130 L220,196" marker-end="url(#a)"/><text class="s" x="110" y="185">did not come</text><path class="line" d="M350,190 L450,130" marker-end="url(#a)"/><text class="s" x="465" y="168">late, slot still free</text><path class="line" d="M510,130 L690,200" marker-end="url(#a)"/><text class="s" x="590" y="154">left</text><text class="s" x="430" y="244">booked / confirmed can also be cancelled. Moving a visit puts it back to booked.</text></svg></div><figcaption>The only status changes the database allows. Cancelled and no_show free the slot.</figcaption></figure>
+<p>Times are half-open: 10:00–10:30 and 10:30–11:00 do not clash. Leave added over existing bookings does not move them; <code>visits_hit_by_time_off</code> lists who to call. Ramadan timings, including shifts past midnight, are dated timetable rows.</p>
+<h2>5. Commands you run</h2>
+<p>Test every rule and query:</p><pre>python db/test.py</pre>
+<p>Create an empty database file, db/dev.db:</p><pre>python db/db.py</pre>
+<p>Every write the app makes follows this shape. Every connection first runs <code>pragma foreign_keys = on</code>.</p>
+<pre>BEGIN IMMEDIATE;          -- one writer at a time
+  -- set_actor            who is doing it
+  -- the queries below
+COMMIT;                   -- or ROLLBACK on any error</pre>
+<h2>6. SQL for each feature</h2><p>Open a line to see its SQL. <code>:names</code> are values the app fills in.</p><h3>Setup: clinic, staff, chairs, price list, timetable</h3><details><summary><code>set_actor</code> Who is doing this (for the audit log)</summary><pre>update platform_context set user_id = :user, actor = :actor where id = 1;</pre></details><details><summary><code>create_clinic</code> New clinic</summary><pre>insert into core_clinics (name) values (:name) returning id;</pre></details><details><summary><code>add_signup</code> Contact email of a clinic that registered itself</summary><pre>insert into signup_signups (clinic_id, email) values (:clinic, :email) returning clinic_id;</pre></details><details><summary><code>create_branch</code> New branch</summary><pre>insert into core_branches (clinic_id, name, address, phone)
+values (:clinic, :name, :address, :phone) returning id;</pre></details><details><summary><code>create_staff</code> Add a staff member</summary><pre>insert into core_staff (clinic_id, full_name, phone, role, takes_patients)
+values (:clinic, :name, :phone, :role, :takes_patients) returning id;</pre></details><details><summary><code>create_chair</code> Add a chair</summary><pre>insert into sched_chairs (clinic_id, branch_id, name) values (:clinic, :branch, :name) returning id;</pre></details><details><summary><code>create_procedure</code> Add to the price list</summary><pre>insert into catalog_procedures (clinic_id, name, default_price, default_sessions, default_minutes, follow_up_days, active)
+values (:clinic, :name, :price, :sessions, :minutes, :follow_up_days, :active) returning id;</pre></details><details><summary><code>list_procedures</code> Price list (:include_inactive = 1 shows retired ones too)</summary><pre>select id, name, default_price, default_sessions, default_minutes, follow_up_days, active
+from catalog_procedures where clinic_id = :clinic and (active = 1 or :include_inactive) order by name;</pre></details><details><summary><code>add_working_hours</code> Timetable row (weekday 1 = Monday)</summary><pre>insert into sched_working_hours (clinic_id, branch_id, dentist_id, weekday, start_time, end_time, valid_from)
+values (:clinic, :branch, :dentist, :weekday, :from_time, :to_time, :valid_from) returning id;</pre></details><details><summary><code>end_working_hours</code> Retire a timetable after :last_day (e.g. before Ramadan)</summary><pre>update sched_working_hours set valid_to = :last_day
+where clinic_id = :clinic and dentist_id = :dentist and branch_id = :branch
+  and valid_from &lt;= :last_day and (valid_to is null or valid_to &gt; :last_day) returning id;</pre></details><details><summary><code>delete_working_hours</code> Drop timetable rows that would start on or after :valid_from</summary><pre>delete from sched_working_hours
+where clinic_id = :clinic and dentist_id = :dentist and branch_id = :branch and valid_from &gt;= :valid_from
+returning id;</pre></details><details><summary><code>list_working_hours</code> Current and future timetable, all or for one :dentist</summary><pre>select id, dentist_id, branch_id, weekday, start_time, end_time, valid_from, valid_to
+from sched_working_hours
+where clinic_id = :clinic and (:dentist is null or dentist_id = :dentist)
+  and (valid_to is null or valid_to &gt;= :today)
+order by dentist_id, valid_from, weekday, start_time;</pre></details><details><summary><code>list_clinics</code> All clinics with their plan and first owner (server command line only)</summary><pre>select c.id, c.public_id, c.name, c.created_at, s.tier, s.paid_until, s.grace_days, s.limits,
+       o.full_name as owner, o.phone, n.email
+from core_clinics c join core_subscriptions s on s.clinic_id = c.id
+left join core_staff o on o.id = (select min(id) from core_staff where clinic_id = c.id and role = &#x27;owner&#x27;)
+left join signup_signups n on n.clinic_id = c.id
+order by c.id;</pre></details><details><summary><code>clinic_name</code> The clinic&#x27;s name</summary><pre>select name from core_clinics where id = :clinic;</pre></details><details><summary><code>set_subscription</code> Change a clinic&#x27;s plan (server command line only)</summary><pre>update core_subscriptions set tier = :tier, paid_until = :paid_until, grace_days = :grace_days, limits = :limits
+where clinic_id = :clinic returning clinic_id;</pre></details><details><summary><code>list_branches</code> Branches</summary><pre>select id, name, address, phone from core_branches where clinic_id = :clinic order by id;</pre></details><details><summary><code>get_branch</code> One branch</summary><pre>select id, name, address, phone from core_branches where clinic_id = :clinic and id = :branch;</pre></details><details><summary><code>update_branch</code> Edit a branch</summary><pre>update core_branches set name = :name, address = :address, phone = :phone
+where clinic_id = :clinic and id = :branch returning id;</pre></details><details><summary><code>list_staff</code> Staff with their usernames</summary><pre>select s.id, s.full_name, s.phone, s.role, s.takes_patients, s.active, u.username
+from core_staff s left join auth_users u on u.staff_id = s.id
+where s.clinic_id = :clinic order by s.active desc, s.full_name;</pre></details><details><summary><code>get_staff</code> One staff member</summary><pre>select s.id, s.full_name, s.phone, s.role, s.takes_patients, s.active, u.username
+from core_staff s left join auth_users u on u.staff_id = s.id
+where s.clinic_id = :clinic and s.id = :staff;</pre></details><details><summary><code>update_staff</code> Edit or deactivate a staff member</summary><pre>update core_staff set full_name = :full_name, phone = :phone, role = :role,
+                      takes_patients = :takes_patients, active = :active
+where clinic_id = :clinic and id = :staff returning id;</pre></details><details><summary><code>active_owners</code> How many owners can still log in</summary><pre>select count(*) as owners from core_staff where clinic_id = :clinic and role = &#x27;owner&#x27; and active = 1;</pre></details><details><summary><code>list_chairs</code> Chairs, all or for one :branch</summary><pre>select id, branch_id, name, active from sched_chairs
+where clinic_id = :clinic and (:branch is null or branch_id = :branch) order by branch_id, id;</pre></details><details><summary><code>get_chair</code> One chair</summary><pre>select id, branch_id, name, active from sched_chairs where clinic_id = :clinic and id = :chair;</pre></details><details><summary><code>update_chair</code> Rename or retire a chair</summary><pre>update sched_chairs set name = :name, active = :active
+where clinic_id = :clinic and id = :chair returning id;</pre></details><details><summary><code>get_procedure</code> One line of the price list</summary><pre>select id, name, default_price, default_sessions, default_minutes, follow_up_days, active
+from catalog_procedures where clinic_id = :clinic and id = :procedure;</pre></details><details><summary><code>update_procedure</code> Edit the price list; jobs already assigned keep their price</summary><pre>update catalog_procedures
+set name = :name, default_price = :price, default_sessions = :sessions, default_minutes = :minutes,
+    follow_up_days = :follow_up_days, active = :active
+where clinic_id = :clinic and id = :procedure returning id;</pre></details><h3>Patient records</h3><details><summary><code>next_number</code> Next file or receipt number (:counter = &#x27;patient&#x27; or &#x27;receipt&#x27;)</summary><pre>insert into core_counters (clinic_id, name, last_no) values (:clinic, :counter, 1)
+on conflict (clinic_id, name) do update set last_no = last_no + 1
+returning last_no;</pre></details><details><summary><code>create_patient</code> Register a patient</summary><pre>insert into patient_patients (clinic_id, patient_no, full_name, phone, email, gender, date_of_birth, address,
+                              medical_alerts, contact_consent)
+values (:clinic, :patient_no, :name, :phone, :email, :gender, :date_of_birth, :address, :alerts, :consent)
+returning id, patient_no;</pre></details><details><summary><code>search_patients</code> Find by any word of the name, file number or :phone digits; an exact file number comes first</summary><pre>select id, patient_no, full_name, phone, medical_alerts
+from patient_patients
+where clinic_id = :clinic
+  and (phone like &#x27;%&#x27; || :phone || &#x27;%&#x27; or cast(patient_no as text) = :text
+       or full_name like :text || &#x27;%&#x27; escape &#x27;\&#x27; or full_name like &#x27;% &#x27; || :text || &#x27;%&#x27; escape &#x27;\&#x27;)
+order by cast(patient_no as text) = :text desc, full_name limit 20;</pre></details><details><summary><code>update_patient</code> Edit a patient</summary><pre>update patient_patients
+set full_name = :name, phone = :phone, email = :email, gender = :gender, date_of_birth = :date_of_birth, address = :address,
+    medical_alerts = :alerts, contact_consent = :consent
+where clinic_id = :clinic and id = :patient returning id;</pre></details><details><summary><code>get_patient</code> One patient</summary><pre>select id, patient_no, full_name, phone, email, gender, date_of_birth, address, medical_alerts, contact_consent,
+       created_at
+from patient_patients where clinic_id = :clinic and id = :patient;</pre></details><details><summary><code>add_patient_file</code> Attach an X-ray or photo</summary><pre>insert into patient_files (clinic_id, patient_id, kind, storage_key, note, uploaded_by)
+values (:clinic, :patient, :kind, :storage_key, :note, :staff) returning id;</pre></details><details><summary><code>list_patient_files</code> A patient&#x27;s X-rays, photos and documents</summary><pre>select id, kind, note, uploaded_at from patient_files
+where clinic_id = :clinic and patient_id = :patient order by id desc;</pre></details><details><summary><code>get_file</code> Where one file is stored</summary><pre>select id, storage_key from patient_files where clinic_id = :clinic and id = :file;</pre></details><details><summary><code>patient_visit_list</code> A patient&#x27;s visits for the staff screen</summary><pre>select id, kind, starts_at, ends_at, status, dentist, treatments, complaint, notes
+from sched_visits where clinic_id = :clinic and patient_id = :patient order by starts_at desc;</pre></details><details><summary><code>patient_history</code> Full treatment history</summary><pre>select j.id as job_id, pr.name as procedure, j.tooth, j.status as job_status,
+       s.id as session_id, s.starts_at, s.status as visit_status, s.notes, st.full_name as dentist
+from clinical_jobs j
+join catalog_procedures pr on pr.id = j.procedure_id
+left join sched_session_jobs sj on sj.job_id = j.id
+left join sched_sessions s on s.id = sj.session_id
+left join core_staff st on st.id = s.dentist_id
+where j.clinic_id = :clinic and j.patient_id = :patient
+order by j.id desc, s.starts_at;</pre></details><h3>Dental chart and jobs</h3><details><summary><code>add_tooth_finding</code> Chart a tooth</summary><pre>insert into clinical_tooth_findings (clinic_id, patient_id, tooth, surface, condition, note, noted_by)
+values (:clinic, :patient, :tooth, :surface, :condition, :note, :staff) returning id;</pre></details><details><summary><code>dental_chart</code> Latest finding and work for each tooth</summary><pre>with teeth as (
+  select tooth from clinical_tooth_findings where clinic_id = :clinic and patient_id = :patient
+  union
+  select tooth from clinical_jobs where clinic_id = :clinic and patient_id = :patient and tooth is not null)
+select t.tooth,
+       (select f.condition from clinical_tooth_findings f
+         where f.patient_id = :patient and f.tooth = t.tooth order by f.id desc limit 1) as condition,
+       (select group_concat(pr.name || &#x27; (&#x27; || j.status || &#x27;)&#x27;, &#x27;, &#x27;)
+          from clinical_jobs j join catalog_procedures pr on pr.id = j.procedure_id
+         where j.patient_id = :patient and j.tooth = t.tooth) as work
+from teeth t order by t.tooth;</pre></details><details><summary><code>create_job</code> Assign treatment from a completed :checkup (or give :skip_reason); price is copied from the list</summary><pre>insert into clinical_jobs (clinic_id, patient_id, procedure_id, tooth, dentist_id,
+                           agreed_price, discount, planned_sessions,
+                           checkup_session_id, checkup_skip_reason)
+select :clinic, :patient, p.id, :tooth, :dentist, p.default_price, :discount, p.default_sessions,
+       :checkup, :skip_reason
+from catalog_procedures p where p.clinic_id = :clinic and p.id = :procedure
+returning id, agreed_price, discount, planned_sessions;</pre></details><details><summary><code>checkups_to_assign</code> Checkups finished on :day or later with no treatment assigned yet</summary><pre>select s.id, s.patient_id, p.full_name, s.complaint, s.notes, d.full_name as dentist, s.starts_at
+from sched_sessions s
+join patient_patients p on p.id = s.patient_id
+join core_staff d on d.id = s.dentist_id
+where s.clinic_id = :clinic and s.kind = &#x27;checkup&#x27; and s.status = &#x27;completed&#x27; and s.starts_at &gt;= :day
+  and not exists (select 1 from clinical_jobs j where j.checkup_session_id = s.id)
+order by s.starts_at;</pre></details><details><summary><code>job_progress</code> &quot;2 of 3 sessions done&quot;</summary><pre>select * from bill_job_details where clinic_id = :clinic and patient_id = :patient order by id;</pre></details><details><summary><code>get_job</code> One treatment with its progress and balance</summary><pre>select * from bill_job_details where clinic_id = :clinic and id = :job;</pre></details><details><summary><code>set_discount</code> Owner changes the discount</summary><pre>update clinical_jobs set discount = :discount where clinic_id = :clinic and id = :job returning id;</pre></details><details><summary><code>complete_job</code> Finish treatment; the follow-up is created automatically</summary><pre>update clinical_jobs set status = &#x27;done&#x27;
+where clinic_id = :clinic and id = :job and status = &#x27;open&#x27; returning id;</pre></details><details><summary><code>cancel_job</code> Stop a treatment; money already paid stays as credit until refunded</summary><pre>update clinical_jobs set status = &#x27;cancelled&#x27;
+where clinic_id = :clinic and id = :job and status = &#x27;open&#x27; returning id;</pre></details><h3>Schedule and clash resolution</h3><details><summary><code>find_conflicts</code> Check a slot BEFORE saving; returns every problem</summary><pre>select k.problem, s.id as session_id, s.starts_at, s.ends_at
+from sched_sessions s
+join (select &#x27;dentist_busy&#x27; as problem union all select &#x27;chair_busy&#x27; union all select &#x27;patient_busy&#x27;) k
+  on (k.problem = &#x27;dentist_busy&#x27; and s.dentist_id = :dentist)
+  or (k.problem = &#x27;chair_busy&#x27;   and s.chair_id   = :chair)
+  or (k.problem = &#x27;patient_busy&#x27; and s.patient_id = :patient)
+where s.clinic_id = :clinic and s.status not in (&#x27;cancelled&#x27;,&#x27;no_show&#x27;)
+  and s.id is not :ignore_session
+  and s.starts_at &lt; :end and s.ends_at &gt; :start
+union all
+select &#x27;time_off&#x27;, null, t.starts_at, t.ends_at from sched_time_off t
+where t.clinic_id = :clinic
+  and (t.branch_id  is null or t.branch_id  = :branch)
+  and (t.dentist_id is null or t.dentist_id = :dentist)
+  and (t.chair_id   is null or t.chair_id   = :chair)
+  and t.starts_at &lt; :end and t.ends_at &gt; :start;</pre></details><details><summary><code>free_slots</code> Free times for a dentist, from :day for :days more days (0 = that day only), never before :now, one start every :step minutes</summary><pre>-- To move a visit, :ignore_session is that visit and :patient also skips the patient&#x27;s other visits; else both are null.
+with recursive
+days(day) as (
+  select :day
+  union all
+  select date(day, &#x27;+1 day&#x27;) from days where day &lt; date(:day, &#x27;+&#x27; || :days || &#x27; days&#x27;)),
+shifts(start_at, end_at) as (
+  select d.day || &#x27; &#x27; || h.start_time,
+         (case when h.end_time &lt;= h.start_time then date(d.day, &#x27;+1 day&#x27;) else d.day end)
+           || &#x27; &#x27; || h.end_time
+  from days d
+  join sched_working_hours h
+    on h.clinic_id = :clinic and h.branch_id = :branch and h.dentist_id = :dentist
+   and h.weekday = (cast(strftime(&#x27;%w&#x27;, d.day) as integer) + 6) % 7 + 1
+   and d.day &gt;= h.valid_from and (h.valid_to is null or d.day &lt;= h.valid_to)),
+slots(slot_start, slot_end, shift_end) as (
+  select start_at, strftime(&#x27;%Y-%m-%d %H:%M&#x27;, start_at, &#x27;+&#x27; || :minutes || &#x27; minutes&#x27;), end_at
+  from shifts
+  union all
+  select strftime(&#x27;%Y-%m-%d %H:%M&#x27;, slot_start, &#x27;+&#x27; || :step || &#x27; minutes&#x27;),
+         strftime(&#x27;%Y-%m-%d %H:%M&#x27;, slot_end, &#x27;+&#x27; || :step || &#x27; minutes&#x27;), shift_end
+  from slots where slot_end &lt; shift_end)
+select s.slot_start, s.slot_end, min(c.id) as chair_id
+from slots s
+join sched_chairs c on c.clinic_id = :clinic and c.branch_id = :branch and c.active = 1
+where s.slot_end &lt;= s.shift_end and s.slot_start &gt;= :now
+  and not exists (
+    select 1 from sched_sessions x
+    where x.clinic_id = :clinic and (x.dentist_id = :dentist or x.chair_id = c.id or x.patient_id = :patient)
+      and x.id is not :ignore_session
+      and x.status not in (&#x27;cancelled&#x27;,&#x27;no_show&#x27;)
+      and x.starts_at &lt; s.slot_end and x.ends_at &gt; s.slot_start)
+  and not exists (
+    select 1 from sched_time_off t
+    where t.clinic_id = :clinic
+      and (t.branch_id  is null or t.branch_id  = :branch)
+      and (t.dentist_id is null or t.dentist_id = :dentist)
+      and (t.chair_id   is null or t.chair_id   = c.id)
+      and t.starts_at &lt; s.slot_end and t.ends_at &gt; s.slot_start)
+group by s.slot_start, s.slot_end
+order by s.slot_start
+limit :limit;</pre></details><details><summary><code>visit_length</code> Minutes needed for the chosen treatments; :jobs = &#x27;[1,2]&#x27;</summary><pre>select sum(pr.default_minutes) as minutes
+from clinical_jobs j join catalog_procedures pr on pr.id = j.procedure_id
+where j.clinic_id = :clinic and j.id in (select value from json_each(:jobs));</pre></details><details><summary><code>book_session</code> Book a checkup (needs :complaint) or a treatment visit (needs an open job)</summary><pre>insert into sched_sessions (clinic_id, branch_id, patient_id, dentist_id, chair_id, kind, complaint,
+                            starts_at, ends_at, source, override_reason, created_by)
+values (:clinic, :branch, :patient, :dentist, :chair, :kind, :complaint, :start, :end, :source, :override_reason, :staff)
+returning id;</pre></details><details><summary><code>add_visit_jobs</code> Treatments for a visit, in the same transaction as the booking; :jobs = &#x27;[1,2]&#x27;</summary><pre>insert into sched_session_jobs (clinic_id, session_id, job_id, patient_id)
+select s.clinic_id, s.id, j.value, s.patient_id
+from sched_sessions s, json_each(:jobs) j
+where s.clinic_id = :clinic and s.id = :session
+returning job_id;</pre></details><details><summary><code>remove_visit_job</code> Take a treatment off a visit (not done that day, or added by mistake)</summary><pre>delete from sched_session_jobs
+where clinic_id = :clinic and session_id = :session and job_id = :job
+returning job_id;</pre></details><details><summary><code>reschedule_session</code> Move a visit; every clash is re-checked (an old override does not carry over)</summary><pre>update sched_sessions
+set starts_at = :start, ends_at = :end, dentist_id = :dentist, chair_id = :chair, status = &#x27;booked&#x27;,
+    override_reason = :override_reason
+where clinic_id = :clinic and id = :session and status in (&#x27;booked&#x27;,&#x27;confirmed&#x27;) returning id, status;</pre></details><details><summary><code>set_session_status</code> confirmed / arrived / completed / no_show</summary><pre>update sched_sessions set status = :status where clinic_id = :clinic and id = :session
+returning id, status;</pre></details><details><summary><code>cancel_session</code> Cancel and free the slot</summary><pre>update sched_sessions set status = &#x27;cancelled&#x27;, cancel_reason = :reason
+where clinic_id = :clinic and id = :session returning id;</pre></details><details><summary><code>save_visit_notes</code> Dentist&#x27;s notes</summary><pre>update sched_sessions set notes = :notes where clinic_id = :clinic and id = :session returning id;</pre></details><details><summary><code>day_calendar</code> One day at one branch</summary><pre>select * from sched_visits
+where clinic_id = :clinic and branch_id = :branch
+  and starts_at &gt;= :day and starts_at &lt; date(:day, &#x27;+1 day&#x27;)
+order by starts_at, chair;</pre></details><details><summary><code>get_visit</code> One visit with its treatments</summary><pre>select * from sched_visits where clinic_id = :clinic and id = :session;</pre></details><details><summary><code>add_refusal</code> Count a booking the rules refused (own transaction)</summary><pre>insert into sched_refusals (clinic_id, code) values (:clinic, :code) returning id;</pre></details><details><summary><code>add_time_off</code> Leave, holiday, broken chair</summary><pre>insert into sched_time_off (clinic_id, branch_id, dentist_id, chair_id, starts_at, ends_at, reason)
+values (:clinic, :branch, :dentist, :chair, :start, :end, :reason) returning id;</pre></details><details><summary><code>list_time_off</code> Leave and closures not over before :day</summary><pre>select t.id, t.branch_id, t.dentist_id, d.full_name as dentist, t.chair_id, c.name as chair,
+       t.starts_at, t.ends_at, t.reason
+from sched_time_off t
+left join core_staff d on d.id = t.dentist_id
+left join sched_chairs c on c.id = t.chair_id
+where t.clinic_id = :clinic and t.ends_at &gt; :day order by t.starts_at;</pre></details><details><summary><code>delete_time_off</code> Leave cancelled</summary><pre>delete from sched_time_off where clinic_id = :clinic and id = :time_off returning id;</pre></details><details><summary><code>visits_hit_by_time_off</code> Booked visits that now need moving</summary><pre>select s.id, s.starts_at, p.full_name, p.phone, d.full_name as dentist
+from sched_time_off t
+join sched_sessions s
+  on s.clinic_id = t.clinic_id
+ and (t.branch_id  is null or s.branch_id  = t.branch_id)
+ and (t.dentist_id is null or s.dentist_id = t.dentist_id)
+ and (t.chair_id   is null or s.chair_id   = t.chair_id)
+ and s.starts_at &lt; t.ends_at and s.ends_at &gt; t.starts_at
+join patient_patients p on p.id = s.patient_id
+join core_staff d on d.id = s.dentist_id
+where t.clinic_id = :clinic and t.id = :time_off and s.status in (&#x27;booked&#x27;,&#x27;confirmed&#x27;)
+order by s.starts_at;</pre></details><details><summary><code>unmarked_visits</code> Past visits nobody marked arrived or no-show</summary><pre>select s.id, s.starts_at, p.full_name, p.phone
+from sched_sessions s join patient_patients p on p.id = s.patient_id
+where s.clinic_id = :clinic and s.status in (&#x27;booked&#x27;,&#x27;confirmed&#x27;) and s.ends_at &lt; :now
+order by s.starts_at;</pre></details><details><summary><code>reminder_list</code> Who to remind about visits on :day</summary><pre>select s.id, s.starts_at, p.full_name, p.phone, p.language
+from sched_sessions s join patient_patients p on p.id = s.patient_id
+where s.clinic_id = :clinic and p.contact_consent = 1 and s.status = &#x27;booked&#x27;
+  and date(s.starts_at) = :day
+order by s.starts_at;
+
+
+-- :patient comes from the patient&#x27;s secure link, never from the request.</pre></details><h3>Patient view and change requests</h3><details><summary><code>patient_visits</code> &quot;My visits&quot;: checkups and treatments, with any waiting request</summary><pre>select s.id, s.kind, s.starts_at, s.ends_at, s.status, s.branch_id, b.name as branch, b.phone as branch_phone,
+       s.dentist_id, d.full_name as dentist,
+       (select group_concat(pr.name || coalesce(&#x27; &#x27; || j.tooth, &#x27;&#x27;), &#x27;, &#x27;)
+          from sched_session_jobs sj
+          join clinical_jobs j on j.id = sj.job_id
+          join catalog_procedures pr on pr.id = j.procedure_id
+         where sj.session_id = s.id) as treatments,
+       (select json_group_array(pr.name)
+          from sched_session_jobs sj
+          join clinical_jobs j on j.id = sj.job_id
+          join catalog_procedures pr on pr.id = j.procedure_id
+         where sj.session_id = s.id) as treatment_names,
+       r.id as request_id, r.kind as request, r.wanted_start
+from sched_sessions s
+join core_staff d on d.id = s.dentist_id
+join core_branches b on b.id = s.branch_id
+left join sched_change_requests r on r.session_id = s.id and r.status = &#x27;pending&#x27;
+where s.clinic_id = :clinic and s.patient_id = :patient
+order by s.starts_at desc;</pre></details><details><summary><code>request_change</code> Patient asks to move or cancel a visit; nothing moves yet</summary><pre>insert into sched_change_requests (clinic_id, session_id, patient_id, kind, wanted_start, message)
+select clinic_id, id, patient_id, :kind, :wanted_start, :message
+from sched_sessions where clinic_id = :clinic and id = :session and patient_id = :patient
+returning id;</pre></details><details><summary><code>withdraw_request</code> Patient changes their mind</summary><pre>update sched_change_requests set status = &#x27;withdrawn&#x27;, handled_at = datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)
+where clinic_id = :clinic and id = :request and patient_id = :patient returning id;</pre></details><details><summary><code>open_requests</code> Requests waiting for staff, soonest visit first</summary><pre>select r.id, r.kind, r.wanted_start, r.message, s.id as session_id, s.starts_at, s.dentist_id, s.chair_id,
+       p.full_name, p.phone
+from sched_change_requests r
+join sched_sessions s on s.id = r.session_id
+join patient_patients p on p.id = r.patient_id
+where r.clinic_id = :clinic and r.status = &#x27;pending&#x27; and s.status in (&#x27;booked&#x27;,&#x27;confirmed&#x27;)
+order by s.starts_at;</pre></details><details><summary><code>get_request</code> One change request</summary><pre>select id, session_id, kind, wanted_start, message, status
+from sched_change_requests where clinic_id = :clinic and id = :request;</pre></details><details><summary><code>answer_request</code> accepted / declined; to accept, run reschedule_session or cancel_session in the same transaction</summary><pre>update sched_change_requests
+set status = :status, reply = :reply, handled_by = :staff, handled_at = datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)
+where clinic_id = :clinic and id = :request returning id;</pre></details><details><summary><code>close_visit_requests</code> The patient changed the visit alone, so a waiting request is no longer needed</summary><pre>update sched_change_requests set status = &#x27;withdrawn&#x27;, handled_at = datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)
+where clinic_id = :clinic and session_id = :session and patient_id = :patient and status = &#x27;pending&#x27; returning id;</pre></details><details><summary><code>get_portal_settings</code> What patients may do online</summary><pre>select portal_enabled, move_mode, cancel_mode, change_cutoff_hours, reminder_hours
+from portal_settings where clinic_id = :clinic;</pre></details><details><summary><code>save_portal_settings</code> Owner changes them</summary><pre>update portal_settings
+set portal_enabled = :portal_enabled, move_mode = :move_mode, cancel_mode = :cancel_mode,
+    change_cutoff_hours = :change_cutoff_hours, reminder_hours = :reminder_hours
+where clinic_id = :clinic returning clinic_id;</pre></details><details><summary><code>get_link_version</code> The version a patient&#x27;s link must carry (1 until it is first replaced)</summary><pre>select coalesce((select version from portal_links where clinic_id = :clinic and patient_id = :patient), 1) as version;</pre></details><details><summary><code>replace_link</code> Stop every older link and open session of a patient</summary><pre>insert into portal_links (clinic_id, patient_id, version) values (:clinic, :patient, 2)
+on conflict (patient_id) do update set version = version + 1 returning version;</pre></details><details><summary><code>link_owner</code> Whose link this is, before the clinic is known; the signature was checked first</summary><pre>select p.clinic_id from patient_patients p
+join portal_settings s on s.clinic_id = p.clinic_id
+left join portal_links l on l.patient_id = p.id
+where p.id = :patient and s.portal_enabled = 1 and coalesce(l.version, 1) = :version;</pre></details><details><summary><code>create_portal_session</code> Open a link (only the hash is stored)</summary><pre>insert into portal_sessions (clinic_id, patient_id, link_version, token_hash, expires_at)
+values (:clinic, :patient, :version, :token_hash, :expires_at) returning id;</pre></details><details><summary><code>portal_session_user</code> Which patient a portal session belongs to; nothing if expired, replaced or switched off</summary><pre>select t.clinic_id, t.patient_id, b.paid_until, b.grace_days
+from portal_sessions t
+join portal_settings s on s.clinic_id = t.clinic_id
+join core_subscriptions b on b.clinic_id = t.clinic_id
+left join portal_links l on l.patient_id = t.patient_id
+where t.token_hash = :token_hash and t.expires_at &gt; :now and s.portal_enabled = 1
+  and coalesce(l.version, 1) = t.link_version;</pre></details><h3>Billing and finance</h3><details><summary><code>take_payment</code> One receipt, one or more jobs; :lines = &#x27;[{&quot;job&quot;:1,&quot;amount&quot;:5000}]&#x27;</summary><pre>insert into bill_payments (clinic_id, branch_id, job_id, receipt_no, amount, method, reference, received_by, paid_at)
+select :clinic, :branch, value -&gt;&gt; &#x27;job&#x27;, :receipt_no, value -&gt;&gt; &#x27;amount&#x27;, :method, :reference, :staff, :paid_at
+from json_each(:lines)
+returning id, receipt_no, job_id, amount;</pre></details><details><summary><code>receipt_for_key</code> Was this payment or refund already saved?</summary><pre>select receipt_no from bill_request_keys where clinic_id = :clinic and request_key = :request_key;</pre></details><details><summary><code>remember_key</code> Saved with the payment, in the same transaction</summary><pre>insert into bill_request_keys (clinic_id, request_key, receipt_no) values (:clinic, :request_key, :receipt_no)
+returning receipt_no;</pre></details><details><summary><code>refund</code> Money back, stored as a negative row</summary><pre>insert into bill_payments (clinic_id, branch_id, job_id, receipt_no, amount, method, note, received_by, paid_at)
+values (:clinic, :branch, :job, :receipt_no, -(:amount), :method, :reason, :staff, :paid_at)
+returning id, amount;</pre></details><details><summary><code>void_payment</code> Entry mistake</summary><pre>update bill_payments set voided_at = datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;), voided_by = :staff, void_reason = :reason
+where clinic_id = :clinic and id = :payment and voided_at is null returning id;</pre></details><details><summary><code>get_payment</code> One payment line</summary><pre>select * from bill_payment_details where clinic_id = :clinic and id = :payment;</pre></details><details><summary><code>day_payments</code> Payments taken at a branch on :day, voided ones included</summary><pre>select * from bill_payment_details
+where clinic_id = :clinic and branch_id = :branch and date(paid_at) = :day order by paid_at, id;</pre></details><details><summary><code>patient_payments</code> Every payment of a patient, newest first</summary><pre>select * from bill_payment_details where clinic_id = :clinic and patient_id = :patient order by paid_at desc, id desc;</pre></details><details><summary><code>receipt</code> Print a receipt</summary><pre>select p.receipt_no, p.paid_at, pt.full_name, cl.name as clinic, pr.name as procedure, j.tooth, p.amount, p.method, b.balance
+from bill_payments p
+join clinical_jobs j on j.id = p.job_id
+join catalog_procedures pr on pr.id = j.procedure_id
+join patient_patients pt on pt.id = j.patient_id
+join bill_job_balances b on b.job_id = j.id
+join core_clinics cl on cl.id = p.clinic_id
+where p.clinic_id = :clinic and p.receipt_no = :receipt_no and p.voided_at is null;</pre></details><details><summary><code>patient_statement</code> Bill / invoice for a patient</summary><pre>select b.job_id, pr.name as procedure, j.tooth, j.agreed_price, j.discount, b.net_price, b.paid, b.balance
+from bill_job_balances b
+join clinical_jobs j on j.id = b.job_id
+join catalog_procedures pr on pr.id = j.procedure_id
+where b.clinic_id = :clinic and b.patient_id = :patient
+order by b.job_id;</pre></details><details><summary><code>outstanding_dues</code> Who owes money</summary><pre>select p.id, p.id as patient_id, p.full_name, p.phone, sum(b.balance) as owed
+from bill_job_balances b join patient_patients p on p.id = b.patient_id
+where b.clinic_id = :clinic and b.balance &gt; 0
+group by p.id order by owed desc;</pre></details><details><summary><code>add_expense</code> Record spending</summary><pre>insert into bill_expenses (clinic_id, branch_id, category, description, amount, method, spent_on, entered_by)
+values (:clinic, :branch, :category, :description, :amount, :method, :day, :staff) returning id;</pre></details><details><summary><code>day_expenses</code> Spending at a branch on :day</summary><pre>select id, category, description, amount, method from bill_expenses
+where clinic_id = :clinic and branch_id = :branch and spent_on = :day order by id;</pre></details><details><summary><code>daily_summary</code> Money in and out for a day, by method</summary><pre>with money as (
+  select method, amount as money_in, 0 as money_out from bill_payments
+  where clinic_id = :clinic and branch_id = :branch and voided_at is null and date(paid_at) = :day
+  union all
+  select method, 0, amount from bill_expenses
+  where clinic_id = :clinic and branch_id = :branch and spent_on = :day)
+select method, sum(money_in) as money_in, sum(money_out) as money_out,
+       sum(money_in) - sum(money_out) as net
+from money group by method order by method;</pre></details><details><summary><code>daily_visits</code> Visit counts for a day</summary><pre>select status, count(*) as visits from sched_sessions
+where clinic_id = :clinic and branch_id = :branch and date(starts_at) = :day
+group by status order by status;</pre></details><details><summary><code>close_cash_day</code> Count the drawer</summary><pre>insert into bill_cash_closings (clinic_id, branch_id, day, opening_cash, expected_cash, counted_cash, note, closed_by)
+select :clinic, :branch, :day, :opening,
+       :opening
+       + coalesce((select sum(amount) from bill_payments
+                   where clinic_id = :clinic and branch_id = :branch and method = &#x27;cash&#x27;
+                     and voided_at is null and date(paid_at) = :day), 0)
+       - coalesce((select sum(amount) from bill_expenses
+                   where clinic_id = :clinic and branch_id = :branch and method = &#x27;cash&#x27;
+                     and spent_on = :day), 0),
+       :counted, :note, :staff
+returning expected_cash, counted_cash, difference;</pre></details><details><summary><code>get_closing</code> The cash count of a day, if it was closed</summary><pre>select expected_cash, counted_cash, difference from bill_cash_closings
+where clinic_id = :clinic and branch_id = :branch and day = :day;</pre></details><details><summary><code>monthly_profit</code> Income, expenses, profit by month</summary><pre>with money as (
+  select strftime(&#x27;%Y-%m&#x27;, paid_at) as month, amount as income, 0 as expense
+  from bill_payments where clinic_id = :clinic and voided_at is null
+  union all
+  select strftime(&#x27;%Y-%m&#x27;, spent_on), 0, amount from bill_expenses where clinic_id = :clinic)
+select month, sum(income) as income, sum(expense) as expense, sum(income) - sum(expense) as profit
+from money group by month order by month;</pre></details><h3>Follow-ups</h3><details><summary><code>add_followup</code> Manual follow-up or recall</summary><pre>insert into followup_followups (clinic_id, patient_id, job_id, due_on, reason)
+values (:clinic, :patient, :job, :due_on, :reason) returning id;</pre></details><details><summary><code>create_dues_followups</code> Queue a follow-up for every unpaid finished job</summary><pre>insert or ignore into followup_followups (clinic_id, patient_id, job_id, due_on, reason)
+select clinic_id, patient_id, job_id, :due_on, &#x27;dues&#x27;
+from bill_job_balances where clinic_id = :clinic and status = &#x27;done&#x27; and balance &gt; 0
+returning id;</pre></details><details><summary><code>due_followups</code> Today&#x27;s call / message list</summary><pre>select f.id, f.reason, f.due_on, f.patient_id, p.full_name, p.phone, pr.name as procedure
+from followup_followups f
+join patient_patients p on p.id = f.patient_id
+left join clinical_jobs j on j.id = f.job_id
+left join catalog_procedures pr on pr.id = j.procedure_id
+where f.clinic_id = :clinic and f.status = &#x27;pending&#x27; and f.due_on &lt;= :today
+order by f.due_on;</pre></details><details><summary><code>get_followup</code> One follow-up</summary><pre>select id, status from followup_followups where clinic_id = :clinic and id = :followup;</pre></details><details><summary><code>close_followup</code> Mark handled</summary><pre>update followup_followups
+set status = :status, outcome = :outcome, handled_by = :staff, handled_at = datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)
+where clinic_id = :clinic and id = :followup returning id;</pre></details><h3>Logins</h3><details><summary><code>create_user</code> Give a staff member a login</summary><pre>insert into auth_users (clinic_id, staff_id, username, password_hash, must_change_password)
+values (:clinic, :staff, :username, :password_hash, :must_change) returning id;</pre></details><details><summary><code>login_user</code> Look up a username at login</summary><pre>select u.id as user_id, u.clinic_id, u.staff_id, s.role, s.active, u.password_hash, u.locked_until,
+       u.two_step_enabled, u.two_step_secret
+from auth_users u join core_staff s on s.id = u.staff_id
+where u.username = :username;</pre></details><details><summary><code>session_user</code> Who a session token belongs to; nothing if expired, revoked or deactivated</summary><pre>select t.id as token_id, u.id as user_id, u.clinic_id, u.staff_id, s.role, u.must_change_password,
+       b.paid_until, b.grace_days
+from auth_tokens t
+join auth_users u on u.id = t.user_id
+join core_staff s on s.id = u.staff_id
+join core_subscriptions b on b.clinic_id = u.clinic_id
+where t.token_hash = :token_hash and t.revoked = 0 and t.expires_at &gt; :now and s.active = 1;</pre></details><details><summary><code>user_profile</code> The logged-in person, their clinic and its plan</summary><pre>select u.staff_id, s.full_name, u.username, s.role, s.takes_patients, u.must_change_password, u.two_step_enabled,
+       u.password_hash, u.two_step_secret, c.public_id, c.name as clinic, b.tier, b.paid_until, b.grace_days
+from auth_users u
+join core_staff s on s.id = u.staff_id
+join core_clinics c on c.id = u.clinic_id
+join core_subscriptions b on b.clinic_id = u.clinic_id
+where u.clinic_id = :clinic and u.id = :user;</pre></details><details><summary><code>login_failed</code> Count a wrong try; the fifth one locks the login until :lock_until</summary><pre>update auth_users
+set locked_until = case when failed_tries &gt;= 4 then :lock_until else locked_until end,
+    failed_tries = case when failed_tries &gt;= 4 then 0 else failed_tries + 1 end
+where clinic_id = :clinic and id = :user returning id;</pre></details><details><summary><code>login_succeeded</code> Forget earlier wrong tries</summary><pre>update auth_users set failed_tries = 0, locked_until = null where clinic_id = :clinic and id = :user returning id;</pre></details><details><summary><code>create_token</code> Start a session (only the hash is stored)</summary><pre>insert into auth_tokens (clinic_id, user_id, token_hash, expires_at)
+values (:clinic, :user, :token_hash, :expires_at) returning id;</pre></details><details><summary><code>revoke_token</code> Log out this session</summary><pre>update auth_tokens set revoked = 1 where clinic_id = :clinic and id = :token returning id;</pre></details><details><summary><code>revoke_tokens</code> Sign a staff member out everywhere, except the session :keep</summary><pre>update auth_tokens set revoked = 1
+where clinic_id = :clinic and revoked = 0 and id is not :keep
+  and user_id = (select id from auth_users where clinic_id = :clinic and staff_id = :staff) returning id;</pre></details><details><summary><code>set_password</code> Staff member picks a new password</summary><pre>update auth_users set password_hash = :password_hash, must_change_password = 0
+where clinic_id = :clinic and id = :user returning id;</pre></details><details><summary><code>reset_login</code> Owner sets a temporary password; also unlocks and turns 2-step off</summary><pre>update auth_users
+set password_hash = :password_hash, must_change_password = 1, failed_tries = 0, locked_until = null,
+    two_step_enabled = 0, two_step_secret = null, two_step_last_step = null
+where clinic_id = :clinic and staff_id = :staff returning id;</pre></details><details><summary><code>set_two_step</code> Start (secret, off), enable (secret, on) or disable (no secret, off) 2-step login</summary><pre>update auth_users set two_step_secret = :secret, two_step_enabled = :enabled, two_step_last_step = null
+where clinic_id = :clinic and id = :user returning id;</pre></details><details><summary><code>use_two_step_code</code> Mark a code&#x27;s time step as used; returns nothing if it was used before</summary><pre>update auth_users set two_step_last_step = :step
+where clinic_id = :clinic and id = :user and coalesce(two_step_last_step, -1) &lt; :step returning id;</pre></details><h3>Audit, export, add-on hooks</h3><details><summary><code>record_history</code> Who changed this record</summary><pre>select a.at, a.action, a.user_id, s.full_name as by, a.actor, a.old_row, a.new_row
+from platform_audit_log a left join core_staff s on s.id = a.user_id and s.clinic_id = a.clinic_id
+where a.clinic_id = :clinic and a.table_name = :table and a.row_id = :row order by a.id;</pre></details><details><summary><code>pilot_visits</code> Visit counts between two dates</summary><pre>select count(*) as visits,
+       count(*) filter (where status = &#x27;completed&#x27;) as completed,
+       count(*) filter (where status = &#x27;no_show&#x27;)   as no_shows,
+       count(*) filter (where status = &#x27;cancelled&#x27;) as cancelled,
+       count(*) filter (where override_reason is not null) as overrides
+from sched_sessions
+where clinic_id = :clinic and starts_at &gt;= :from_day and starts_at &lt; date(:to_day, &#x27;+1 day&#x27;);</pre></details><details><summary><code>pilot_refusals</code> Bookings refused between two dates, by reason</summary><pre>select code, count(*) as count from sched_refusals
+where clinic_id = :clinic and refused_at &gt;= :from_day and refused_at &lt; date(:to_day, &#x27;+1 day&#x27;)
+group by code order by count desc, code;</pre></details><details><summary><code>export_patients</code> Data export (the app writes the rows to CSV)</summary><pre>select patient_no, full_name, phone, email, gender, date_of_birth, address, medical_alerts, created_at
+from patient_patients where clinic_id = :clinic order by patient_no;</pre></details><details><summary><code>export_payments</code> Data export of money</summary><pre>select p.receipt_no, p.paid_at, pt.patient_no, pt.full_name, p.amount, p.method, p.voided_at
+from bill_payments p
+join clinical_jobs j on j.id = p.job_id
+join patient_patients pt on pt.id = j.patient_id
+where p.clinic_id = :clinic order by p.paid_at, p.id;</pre></details><details><summary><code>unsent_events</code> Add-on worker reads pending events</summary><pre>select id, event, payload from platform_outbox_events
+where clinic_id = :clinic and processed_at is null and attempts &lt; 5
+order by id limit :limit;</pre></details><details><summary><code>ack_event</code> Mark delivered (:ok = 1) or count a failed try (:ok = 0)</summary><pre>update platform_outbox_events
+set attempts = attempts + 1,
+    processed_at = case when :ok = 1 then datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;) end
+where clinic_id = :clinic and id = :event returning id;
+
+
+-- login_user and session_user run before the clinic is known; everything else is limited to :clinic.</pre></details>
+<h2>7. Tables</h2><h3>core</h3><div class="cards"><div class="card"><h4>core_clinics</h4><ul><li><code>id</code><span>PK</span></li><li><code>public_id</code><span></span></li><li><code>name</code><span></span></li><li><code>timezone</code><span></span></li><li><code>created_at</code><span></span></li></ul></div><div class="card"><h4>core_subscriptions</h4><ul><li><code>clinic_id</code><span>PK</span></li><li><code>tier</code><span></span></li><li><code>paid_until</code><span></span></li><li><code>grace_days</code><span></span></li><li><code>limits</code><span></span></li></ul></div><div class="card"><h4>core_branches</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>name</code><span></span></li><li><code>address</code><span></span></li><li><code>phone</code><span></span></li></ul></div><div class="card"><h4>core_staff</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>full_name</code><span></span></li><li><code>phone</code><span></span></li><li><code>role</code><span></span></li><li><code>takes_patients</code><span></span></li><li><code>active</code><span></span></li></ul></div><div class="card"><h4>core_counters</h4><ul><li><code>clinic_id</code><span>PK</span></li><li><code>name</code><span>PK</span></li><li><code>last_no</code><span></span></li></ul></div></div><details><summary>SQL that creates it (01_core.sql)</summary><pre>-- Module: core (clinic, branches, staff). Depends on: nothing.
+-- All times are clinic local time (Pakistan, UTC+5, no daylight saving). Money is whole rupees.
+
+create table core_clinics (
+  id          integer primary key,
+  public_id   text not null unique default (lower(hex(randomblob(16)))),  -- what an outside billing system refers to
+  name        text not null,
+  timezone    text not null default &#x27;Asia/Karachi&#x27;,  -- used when we move to Postgres
+  created_at  text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;))
+) strict;
+
+-- What the clinic pays for. The status (active / grace / read_only) is computed by the app, never stored.
+create table core_subscriptions (
+  clinic_id   integer primary key references core_clinics(id),
+  tier        text not null default &#x27;pilot&#x27;,
+  paid_until  text check (paid_until = date(paid_until)),  -- empty = no end date
+  grace_days  integer not null default 7 check (grace_days &gt;= 0),
+  limits      text not null default &#x27;{}&#x27; check (json_valid(limits))  -- stored only, not enforced yet
+) strict;
+
+create trigger core_clinic_gets_subscription after insert on core_clinics
+begin
+  insert into core_subscriptions (clinic_id) values (new.id);
+end;
+
+create table core_branches (
+  id          integer primary key,
+  clinic_id   integer not null references core_clinics(id),
+  name        text not null,
+  address     text,
+  phone       text,
+  unique (clinic_id, id)
+) strict;
+
+-- Login and passwords are in 09_auth.sql, not here.
+create table core_staff (
+  id              integer primary key,
+  clinic_id       integer not null references core_clinics(id),
+  full_name       text not null,
+  phone           text,
+  role            text not null check (role in (&#x27;owner&#x27;,&#x27;dentist&#x27;,&#x27;receptionist&#x27;)),
+  takes_patients  integer not null default 0 check (takes_patients in (0,1)),  -- owners often treat too
+  active          integer not null default 1 check (active in (0,1)),
+  unique (clinic_id, id)
+) strict;
+
+-- Per-clinic running numbers (patient file number, receipt number).
+create table core_counters (
+  clinic_id  integer not null references core_clinics(id),
+  name       text not null,
+  last_no    integer not null default 0,
+  primary key (clinic_id, name)
+) strict;
+</pre></details><h3>patients</h3><div class="cards"><div class="card"><h4>patient_patients</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>patient_no</code><span></span></li><li><code>full_name</code><span></span></li><li><code>phone</code><span></span></li><li><code>email</code><span></span></li><li><code>gender</code><span></span></li><li><code>date_of_birth</code><span></span></li><li><code>address</code><span></span></li><li><code>medical_alerts</code><span></span></li><li><code>language</code><span></span></li><li><code>contact_consent</code><span></span></li><li><code>created_at</code><span></span></li></ul></div><div class="card"><h4>patient_files</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span>→ patient_patients</span></li><li><code>kind</code><span></span></li><li><code>storage_key</code><span></span></li><li><code>note</code><span></span></li><li><code>uploaded_by</code><span>→ core_staff</span></li><li><code>uploaded_at</code><span></span></li></ul></div></div><details><summary>SQL that creates it (02_patients.sql)</summary><pre>-- Module: patients. Depends on: core.
+
+create table patient_patients (
+  id               integer primary key,
+  clinic_id        integer not null references core_clinics(id),
+  patient_no       integer not null,               -- the number written on the file
+  full_name        text not null,
+  phone            text not null,                  -- NOT unique: families share a number
+  email            text,
+  gender           text check (gender in (&#x27;male&#x27;,&#x27;female&#x27;,&#x27;other&#x27;)),
+  date_of_birth    text,
+  address          text,
+  medical_alerts   text,                           -- allergies, diabetes, blood thinners...
+  language         text not null default &#x27;ur&#x27;,
+  contact_consent  integer not null default 0 check (contact_consent in (0,1)),
+  created_at       text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  unique (clinic_id, id),
+  unique (clinic_id, patient_no)
+) strict;
+create index patient_by_phone on patient_patients (clinic_id, phone);
+create index patient_by_name  on patient_patients (clinic_id, full_name collate nocase);
+
+-- X-rays and photos. The file sits on disk or in cloud storage; this row only points at it.
+create table patient_files (
+  id          integer primary key,
+  clinic_id   integer not null,
+  patient_id  integer not null,
+  kind        text not null check (kind in (&#x27;xray&#x27;,&#x27;photo&#x27;,&#x27;document&#x27;)),
+  storage_key text not null,
+  note        text,
+  uploaded_by integer,
+  uploaded_at text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  foreign key (clinic_id, patient_id)  references patient_patients (clinic_id, id),
+  foreign key (clinic_id, uploaded_by) references core_staff (clinic_id, id)
+) strict;
+create index patient_files_by_patient on patient_files (patient_id);
+</pre></details><h3>catalog</h3><div class="cards"><div class="card"><h4>catalog_procedures</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>name</code><span></span></li><li><code>category</code><span></span></li><li><code>default_price</code><span></span></li><li><code>default_sessions</code><span></span></li><li><code>default_minutes</code><span></span></li><li><code>follow_up_days</code><span></span></li><li><code>active</code><span></span></li></ul></div></div><details><summary>SQL that creates it (03_catalog.sql)</summary><pre>-- Module: catalog (what the clinic offers). Depends on: core.
+
+create table catalog_procedures (
+  id               integer primary key,
+  clinic_id        integer not null references core_clinics(id),
+  name             text not null,
+  category         text,
+  default_price    integer not null check (default_price &gt;= 0),
+  default_sessions integer not null default 1 check (default_sessions &gt; 0),
+  default_minutes  integer not null default 30 check (default_minutes &gt; 0),  -- sizes the calendar slot
+  follow_up_days   integer check (follow_up_days &gt; 0),                       -- empty = no follow-up
+  active           integer not null default 1 check (active in (0,1)),       -- retire, don&#x27;t delete
+  unique (clinic_id, id),
+  unique (clinic_id, name)
+) strict;
+</pre></details><h3>clinical</h3><div class="cards"><div class="card"><h4>clinical_jobs</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span>→ patient_patients</span></li><li><code>procedure_id</code><span>→ catalog_procedures</span></li><li><code>dentist_id</code><span>→ core_staff</span></li><li><code>tooth</code><span></span></li><li><code>agreed_price</code><span></span></li><li><code>discount</code><span></span></li><li><code>planned_sessions</code><span></span></li><li><code>status</code><span></span></li><li><code>notes</code><span></span></li><li><code>checkup_session_id</code><span>→ sched_sessions</span></li><li><code>checkup_skip_reason</code><span></span></li><li><code>created_at</code><span></span></li><li><code>completed_at</code><span></span></li></ul></div><div class="card"><h4>clinical_tooth_findings</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span>→ patient_patients</span></li><li><code>tooth</code><span></span></li><li><code>surface</code><span></span></li><li><code>condition</code><span></span></li><li><code>note</code><span></span></li><li><code>noted_by</code><span>→ core_staff</span></li><li><code>noted_at</code><span></span></li></ul></div></div><details><summary>SQL that creates it (04_clinical.sql)</summary><pre>-- Module: clinical (jobs and dental chart). Depends on: core, patients, catalog.
+-- One link points forward: a job names the checkup visit (05_scheduling) it came from.
+
+-- A job = one procedure prescribed to one patient. It is also what the patient is billed for.
+create table clinical_jobs (
+  id               integer primary key,
+  clinic_id        integer not null,
+  patient_id       integer not null,
+  procedure_id     integer not null,
+  dentist_id       integer,
+  tooth            text check (tooth glob &#x27;[1-4][1-8]&#x27; or tooth glob &#x27;[5-8][1-5]&#x27;),  -- FDI numbering
+  agreed_price     integer not null check (agreed_price &gt;= 0),
+  discount         integer not null default 0,
+  planned_sessions integer not null default 1 check (planned_sessions &gt; 0),
+  status           text not null default &#x27;open&#x27; check (status in (&#x27;open&#x27;,&#x27;done&#x27;,&#x27;cancelled&#x27;)),
+  notes            text,
+  -- Checkup first: every job names its completed checkup, or says why there was none here.
+  checkup_session_id  integer,
+  checkup_skip_reason text check (length(trim(checkup_skip_reason)) &gt; 0),
+  created_at       text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  completed_at     text,
+  check ((checkup_session_id is null) &lt;&gt; (checkup_skip_reason is null)),
+  check (discount &gt;= 0 and discount &lt;= agreed_price),
+  unique (clinic_id, id),
+  unique (clinic_id, id, patient_id),  -- lets a session prove its patient matches its job
+  foreign key (clinic_id, patient_id)   references patient_patients (clinic_id, id),
+  foreign key (clinic_id, procedure_id) references catalog_procedures (clinic_id, id),
+  foreign key (clinic_id, dentist_id)   references core_staff (clinic_id, id),
+  foreign key (clinic_id, checkup_session_id, patient_id) references sched_sessions (clinic_id, id, patient_id)
+) strict;
+create index clinical_jobs_by_patient on clinical_jobs (patient_id);
+
+-- Dental chart: what was seen on a tooth. Work done on a tooth is in jobs.
+create table clinical_tooth_findings (
+  id          integer primary key,
+  clinic_id   integer not null,
+  patient_id  integer not null,
+  tooth       text not null check (tooth glob &#x27;[1-4][1-8]&#x27; or tooth glob &#x27;[5-8][1-5]&#x27;),
+  surface     text,           -- M, O, D, B, L or a combination
+  condition   text not null check (condition in
+              (&#x27;caries&#x27;,&#x27;filled&#x27;,&#x27;crown&#x27;,&#x27;missing&#x27;,&#x27;root_canal&#x27;,&#x27;fracture&#x27;,&#x27;mobile&#x27;,&#x27;implant&#x27;,&#x27;other&#x27;)),
+  note        text,
+  noted_by    integer,
+  noted_at    text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  foreign key (clinic_id, patient_id) references patient_patients (clinic_id, id),
+  foreign key (clinic_id, noted_by)   references core_staff (clinic_id, id)
+) strict;
+create index clinical_findings_by_tooth on clinical_tooth_findings (patient_id, tooth);
+</pre></details><h3>scheduling</h3><div class="cards"><div class="card"><h4>sched_chairs</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span>→ core_branches</span></li><li><code>name</code><span></span></li><li><code>active</code><span></span></li></ul></div><div class="card"><h4>sched_working_hours</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span>→ core_branches</span></li><li><code>dentist_id</code><span>→ core_staff</span></li><li><code>weekday</code><span></span></li><li><code>start_time</code><span></span></li><li><code>end_time</code><span></span></li><li><code>valid_from</code><span></span></li><li><code>valid_to</code><span></span></li></ul></div><div class="card"><h4>sched_time_off</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span>→ core_branches</span></li><li><code>dentist_id</code><span>→ core_staff</span></li><li><code>chair_id</code><span>→ sched_chairs</span></li><li><code>starts_at</code><span></span></li><li><code>ends_at</code><span></span></li><li><code>reason</code><span></span></li></ul></div><div class="card"><h4>sched_sessions</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span>→ sched_chairs</span></li><li><code>patient_id</code><span>→ patient_patients</span></li><li><code>dentist_id</code><span>→ core_staff</span></li><li><code>chair_id</code><span>→ sched_chairs</span></li><li><code>kind</code><span></span></li><li><code>complaint</code><span></span></li><li><code>starts_at</code><span></span></li><li><code>ends_at</code><span></span></li><li><code>status</code><span></span></li><li><code>source</code><span></span></li><li><code>override_reason</code><span></span></li><li><code>cancel_reason</code><span></span></li><li><code>notes</code><span></span></li><li><code>created_by</code><span>→ core_staff</span></li><li><code>created_at</code><span></span></li></ul></div><div class="card"><h4>sched_session_jobs</h4><ul><li><code>clinic_id</code><span></span></li><li><code>session_id</code><span>PK</span></li><li><code>job_id</code><span>PK</span></li><li><code>patient_id</code><span>→ sched_sessions</span></li></ul></div><div class="card"><h4>sched_slot_check (view, calculated)</h4><ul><li><code>id</code><span></span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span></span></li><li><code>patient_id</code><span></span></li><li><code>dentist_id</code><span></span></li><li><code>chair_id</code><span></span></li><li><code>starts_at</code><span></span></li><li><code>ends_at</code><span></span></li><li><code>override_reason</code><span></span></li><li><code>is_new_time</code><span></span></li></ul></div><div class="card"><h4>sched_change_requests</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>session_id</code><span>→ sched_sessions</span></li><li><code>patient_id</code><span>→ sched_sessions</span></li><li><code>kind</code><span></span></li><li><code>wanted_start</code><span></span></li><li><code>message</code><span></span></li><li><code>status</code><span></span></li><li><code>reply</code><span></span></li><li><code>handled_by</code><span>→ core_staff</span></li><li><code>handled_at</code><span></span></li><li><code>created_at</code><span></span></li></ul></div><div class="card"><h4>sched_visits (view, calculated)</h4><ul><li><code>id</code><span></span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span></span></li><li><code>patient_id</code><span></span></li><li><code>patient</code><span></span></li><li><code>phone</code><span></span></li><li><code>medical_alerts</code><span></span></li><li><code>dentist_id</code><span></span></li><li><code>dentist</code><span></span></li><li><code>chair_id</code><span></span></li><li><code>chair</code><span></span></li><li><code>kind</code><span></span></li><li><code>complaint</code><span></span></li><li><code>starts_at</code><span></span></li><li><code>ends_at</code><span></span></li><li><code>status</code><span></span></li><li><code>override_reason</code><span></span></li><li><code>cancel_reason</code><span></span></li><li><code>notes</code><span></span></li><li><code>treatments</code><span></span></li><li><code>jobs</code><span></span></li></ul></div><div class="card"><h4>sched_refusals</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>code</code><span></span></li><li><code>refused_at</code><span></span></li></ul></div></div><details><summary>SQL that creates it (05_scheduling.sql)</summary><pre>-- Module: scheduling. Depends on: core, patients, clinical.
+-- Date-times are &#x27;YYYY-MM-DD HH:MM&#x27; text, so they compare correctly as strings.
+
+create table sched_chairs (
+  id         integer primary key,
+  clinic_id  integer not null,
+  branch_id  integer not null,
+  name       text not null,
+  active     integer not null default 1 check (active in (0,1)),
+  unique (clinic_id, id),
+  unique (clinic_id, branch_id, id),
+  foreign key (clinic_id, branch_id) references core_branches (clinic_id, id)
+) strict;
+
+-- Weekly timetable. Several rows per day allow breaks (lunch, Jumma).
+-- end_time &lt;= start_time means the shift runs past midnight (Ramadan timings).
+-- A seasonal change = close the old rows with valid_to and add new dated rows.
+create table sched_working_hours (
+  id         integer primary key,
+  clinic_id  integer not null,
+  branch_id  integer not null,
+  dentist_id integer not null,
+  weekday    integer not null check (weekday between 1 and 7),  -- 1 = Monday
+  start_time text not null check (start_time = strftime(&#x27;%H:%M&#x27;, start_time)),
+  end_time   text not null check (end_time = strftime(&#x27;%H:%M&#x27;, end_time)),
+  valid_from text not null,
+  valid_to   text,
+  check (valid_to is null or valid_to &gt;= valid_from),
+  foreign key (clinic_id, branch_id)  references core_branches (clinic_id, id),
+  foreign key (clinic_id, dentist_id) references core_staff (clinic_id, id)
+) strict;
+create index sched_hours_by_dentist on sched_working_hours (dentist_id, weekday);
+
+-- Leave, holidays, broken chair. No dentist and no chair = whole branch closed.
+create table sched_time_off (
+  id         integer primary key,
+  clinic_id  integer not null references core_clinics(id),
+  branch_id  integer,          -- empty = every branch
+  dentist_id integer,
+  chair_id   integer,
+  starts_at  text not null check (starts_at = strftime(&#x27;%Y-%m-%d %H:%M&#x27;, starts_at)),
+  ends_at    text not null check (ends_at   = strftime(&#x27;%Y-%m-%d %H:%M&#x27;, ends_at)),
+  reason     text not null,
+  check (ends_at &gt; starts_at),
+  foreign key (clinic_id, branch_id)  references core_branches (clinic_id, id),
+  foreign key (clinic_id, dentist_id) references core_staff (clinic_id, id),
+  foreign key (clinic_id, chair_id)   references sched_chairs (clinic_id, id)
+) strict;
+
+-- A session is both the booking and the visit: the same row moves through the statuses.
+-- A checkup looks at a complaint and has no jobs; a treatment visit lists its jobs in sched_session_jobs.
+create table sched_sessions (
+  id              integer primary key,
+  clinic_id       integer not null,
+  branch_id       integer not null,
+  patient_id      integer not null,
+  dentist_id      integer not null,
+  chair_id        integer not null,
+  kind            text not null check (kind in (&#x27;checkup&#x27;,&#x27;treatment&#x27;)),
+  complaint       text,   -- the problem in the patient&#x27;s words; required for a checkup
+  starts_at       text not null check (starts_at = strftime(&#x27;%Y-%m-%d %H:%M&#x27;, starts_at)),
+  ends_at         text not null check (ends_at   = strftime(&#x27;%Y-%m-%d %H:%M&#x27;, ends_at)),
+  status          text not null default &#x27;booked&#x27; check (status in
+                  (&#x27;booked&#x27;,&#x27;confirmed&#x27;,&#x27;arrived&#x27;,&#x27;completed&#x27;,&#x27;no_show&#x27;,&#x27;cancelled&#x27;)),
+  source          text not null default &#x27;phone&#x27; check (source in
+                  (&#x27;phone&#x27;,&#x27;walk_in&#x27;,&#x27;whatsapp&#x27;,&#x27;online&#x27;,&#x27;ai_agent&#x27;)),
+  override_reason text check (override_reason is null or length(trim(override_reason)) &gt; 0),
+  cancel_reason   text,
+  notes           text,   -- what was done at this visit
+  created_by      integer,
+  created_at      text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  check (ends_at &gt; starts_at),
+  check (kind = &#x27;treatment&#x27; or length(trim(coalesce(complaint, &#x27;&#x27;))) &gt; 0),
+  unique (clinic_id, id),
+  unique (clinic_id, id, patient_id),
+  foreign key (clinic_id, patient_id) references patient_patients (clinic_id, id),
+  foreign key (clinic_id, branch_id, chair_id) references sched_chairs (clinic_id, branch_id, id),
+  foreign key (clinic_id, dentist_id) references core_staff (clinic_id, id),
+  foreign key (clinic_id, created_by) references core_staff (clinic_id, id)
+) strict;
+create index sched_sessions_by_day     on sched_sessions (clinic_id, branch_id, starts_at);
+create index sched_sessions_by_dentist on sched_sessions (dentist_id, starts_at);
+create index sched_sessions_by_chair   on sched_sessions (chair_id, starts_at);
+create index sched_sessions_by_patient on sched_sessions (patient_id, starts_at);
+
+-- One visit can cover several treatments, and one treatment can take several visits.
+-- patient_id is repeated so the database can prove the job and the visit are the same person&#x27;s.
+create table sched_session_jobs (
+  clinic_id  integer not null,
+  session_id integer not null,
+  job_id     integer not null,
+  patient_id integer not null,
+  primary key (session_id, job_id),
+  foreign key (clinic_id, session_id, patient_id) references sched_sessions (clinic_id, id, patient_id),
+  foreign key (clinic_id, job_id, patient_id)     references clinical_jobs (clinic_id, id, patient_id)
+) strict;
+create index sched_session_jobs_by_job on sched_session_jobs (job_id);
+
+create trigger sched_session_job_insert before insert on sched_session_jobs
+begin
+  select raise(abort, &#x27;job_not_open&#x27;) where not exists (
+    select 1 from clinical_jobs where id = new.job_id and status = &#x27;open&#x27;);
+  select raise(abort, &#x27;checkup_has_no_jobs&#x27;) where exists (
+    select 1 from sched_sessions where id = new.session_id and kind = &#x27;checkup&#x27;);
+end;
+
+-- ===== Checkup first =====
+-- 1. A job needs a completed checkup (or a written reason).
+-- 2. A treatment visit needs an open job (see sched_session_insert).
+create trigger sched_job_needs_checkup before insert on clinical_jobs
+  when new.checkup_skip_reason is null
+begin
+  select raise(abort, &#x27;checkup_needed: complete a checkup first&#x27;) where not exists (
+    select 1 from sched_sessions
+    where id = new.checkup_session_id and kind = &#x27;checkup&#x27; and status = &#x27;completed&#x27;);
+end;
+
+create trigger sched_job_checkup_fixed before update of checkup_session_id, checkup_skip_reason on clinical_jobs
+begin
+  select raise(abort, &#x27;the checkup behind a job cannot be changed&#x27;);
+end;
+
+create trigger sched_session_kind_fixed before update of kind on sched_sessions
+  when new.kind is not old.kind
+begin
+  select raise(abort, &#x27;a checkup cannot become a treatment visit, or the reverse&#x27;);
+end;
+
+-- ===== Clash rules =====
+-- Inserting a row into this view checks a proposed slot; nothing is stored.
+-- Both the insert and the update trigger use it, so the rules are written once.
+create view sched_slot_check as
+  select id, clinic_id, branch_id, patient_id, dentist_id, chair_id,
+         starts_at, ends_at, override_reason, 0 as is_new_time
+  from sched_sessions;
+
+create trigger sched_slot_rules instead of insert on sched_slot_check
+begin
+  -- [start, end): 10:00-10:30 and 10:30-11:00 do not clash.
+  select raise(abort, &#x27;chair_clash&#x27;) where exists (
+    select 1 from sched_sessions s
+    where s.chair_id = new.chair_id and s.id is not new.id
+      and s.status not in (&#x27;cancelled&#x27;,&#x27;no_show&#x27;)
+      and s.starts_at &lt; new.ends_at and s.ends_at &gt; new.starts_at);
+
+  select raise(abort, &#x27;patient_clash&#x27;) where exists (
+    select 1 from sched_sessions s
+    where s.patient_id = new.patient_id and s.id is not new.id
+      and s.status not in (&#x27;cancelled&#x27;,&#x27;no_show&#x27;)
+      and s.starts_at &lt; new.ends_at and s.ends_at &gt; new.starts_at);
+
+  -- Only the dentist rule can be overridden, and only with a written reason.
+  select raise(abort, &#x27;dentist_clash&#x27;) where new.override_reason is null and exists (
+    select 1 from sched_sessions s
+    where s.dentist_id = new.dentist_id and s.id is not new.id
+      and s.status not in (&#x27;cancelled&#x27;,&#x27;no_show&#x27;)
+      and s.starts_at &lt; new.ends_at and s.ends_at &gt; new.starts_at);
+
+  -- Leave, holiday and working hours are checked when a time is new or changed.
+  select raise(abort, &#x27;not_a_dentist&#x27;) where new.is_new_time = 1 and not exists (
+    select 1 from core_staff
+    where id = new.dentist_id and takes_patients = 1 and active = 1);
+
+  select raise(abort, &#x27;time_off&#x27;) where new.is_new_time = 1 and exists (
+    select 1 from sched_time_off t
+    where t.clinic_id = new.clinic_id
+      and (t.branch_id  is null or t.branch_id  = new.branch_id)
+      and (t.dentist_id is null or t.dentist_id = new.dentist_id)
+      and (t.chair_id   is null or t.chair_id   = new.chair_id)
+      and t.starts_at &lt; new.ends_at and t.ends_at &gt; new.starts_at);
+
+  -- The visit must fit inside one shift that started that day or the evening before.
+  select raise(abort, &#x27;outside_hours&#x27;)
+  where new.is_new_time = 1 and new.override_reason is null and not exists (
+    select 1
+    from (select date(new.starts_at) as day
+          union all select date(new.starts_at, &#x27;-1 day&#x27;)) d
+    join sched_working_hours h
+      on h.clinic_id = new.clinic_id and h.branch_id = new.branch_id
+     and h.dentist_id = new.dentist_id
+     and h.weekday = (cast(strftime(&#x27;%w&#x27;, d.day) as integer) + 6) % 7 + 1
+     and d.day &gt;= h.valid_from and (h.valid_to is null or d.day &lt;= h.valid_to)
+    where new.starts_at &gt;= d.day || &#x27; &#x27; || h.start_time
+      and new.ends_at &lt;= (case when h.end_time &lt;= h.start_time
+                               then date(d.day, &#x27;+1 day&#x27;) else d.day end) || &#x27; &#x27; || h.end_time);
+end;
+
+create trigger sched_session_insert before insert on sched_sessions
+begin
+  select raise(abort, &#x27;bad_status: a new visit starts as booked or arrived&#x27;)
+  where new.status not in (&#x27;booked&#x27;,&#x27;arrived&#x27;);
+  select raise(abort, &#x27;checkup_needed: this patient has no open treatment, book a checkup&#x27;)
+  where new.kind = &#x27;treatment&#x27; and not exists (
+    select 1 from clinical_jobs
+    where clinic_id = new.clinic_id and patient_id = new.patient_id and status = &#x27;open&#x27;);
+  insert into sched_slot_check
+  values (new.id, new.clinic_id, new.branch_id, new.patient_id, new.dentist_id, new.chair_id,
+          new.starts_at, new.ends_at, new.override_reason, 1);
+end;
+
+create trigger sched_session_status before update of status on sched_sessions
+  when new.status is not old.status
+begin
+  select raise(abort, &#x27;bad_status: that status change is not allowed&#x27;)
+  where not (
+       (old.status = &#x27;booked&#x27;    and new.status in (&#x27;confirmed&#x27;,&#x27;arrived&#x27;,&#x27;cancelled&#x27;,&#x27;no_show&#x27;))
+    or (old.status = &#x27;confirmed&#x27; and new.status in (&#x27;booked&#x27;,&#x27;arrived&#x27;,&#x27;cancelled&#x27;,&#x27;no_show&#x27;))
+    or (old.status = &#x27;arrived&#x27;   and new.status in (&#x27;completed&#x27;,&#x27;cancelled&#x27;))
+    or (old.status = &#x27;no_show&#x27;   and new.status = &#x27;arrived&#x27;));
+end;
+
+-- Moving a visit (or reviving a no-show) runs every clash rule again.
+create trigger sched_session_move before update on sched_sessions
+  when new.status not in (&#x27;cancelled&#x27;,&#x27;no_show&#x27;) and (
+       new.starts_at  is not old.starts_at  or new.ends_at  is not old.ends_at
+    or new.dentist_id is not old.dentist_id or new.chair_id is not old.chair_id
+    or new.branch_id  is not old.branch_id  or new.patient_id is not old.patient_id
+    or new.override_reason is not old.override_reason
+    or old.status = &#x27;no_show&#x27;)
+begin
+  select raise(abort, &#x27;bad_status: only a booked or confirmed visit can be moved&#x27;)
+  where (new.starts_at is not old.starts_at or new.ends_at is not old.ends_at
+         or new.dentist_id is not old.dentist_id or new.chair_id is not old.chair_id)
+    and (old.status not in (&#x27;booked&#x27;,&#x27;confirmed&#x27;) or new.status &lt;&gt; &#x27;booked&#x27;);
+  insert into sched_slot_check
+  values (new.id, new.clinic_id, new.branch_id, new.patient_id, new.dentist_id, new.chair_id,
+          new.starts_at, new.ends_at, new.override_reason,
+          case when old.status = &#x27;no_show&#x27; then 0 else 1 end);
+end;
+
+-- ===== Patient change requests =====
+-- A patient asks; staff decide. A request never moves a visit or holds a slot by itself.
+create table sched_change_requests (
+  id           integer primary key,
+  clinic_id    integer not null,
+  session_id   integer not null,
+  patient_id   integer not null,
+  kind         text not null check (kind in (&#x27;move&#x27;,&#x27;cancel&#x27;)),
+  wanted_start text check (wanted_start = strftime(&#x27;%Y-%m-%d %H:%M&#x27;, wanted_start)),
+  message      text,          -- &quot;any evening after 6&quot;
+  status       text not null default &#x27;pending&#x27; check (status in
+               (&#x27;pending&#x27;,&#x27;accepted&#x27;,&#x27;declined&#x27;,&#x27;withdrawn&#x27;)),
+  reply        text,
+  handled_by   integer,       -- empty when the patient withdrew it
+  handled_at   text,
+  created_at   text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  check (kind = &#x27;move&#x27; or wanted_start is null),
+  foreign key (clinic_id, session_id, patient_id) references sched_sessions (clinic_id, id, patient_id),
+  foreign key (clinic_id, handled_by) references core_staff (clinic_id, id)
+) strict;
+create unique index sched_one_pending_request on sched_change_requests (session_id) where status = &#x27;pending&#x27;;
+
+create trigger sched_request_insert before insert on sched_change_requests
+begin
+  select raise(abort, &#x27;visit_not_changeable&#x27;) where not exists (
+    select 1 from sched_sessions where id = new.session_id and status in (&#x27;booked&#x27;,&#x27;confirmed&#x27;));
+end;
+
+create trigger sched_request_answer before update on sched_change_requests
+begin
+  select raise(abort, &#x27;request_already_answered&#x27;) where old.status &lt;&gt; &#x27;pending&#x27;;
+end;
+
+-- ===== For the screens and the pilot report =====
+create view sched_visits as
+select s.id, s.clinic_id, s.branch_id, s.patient_id, p.full_name as patient, p.phone, p.medical_alerts,
+       s.dentist_id, d.full_name as dentist, s.chair_id, c.name as chair, s.kind, s.complaint,
+       s.starts_at, s.ends_at, s.status, s.override_reason, s.cancel_reason, s.notes,
+       (select group_concat(pr.name || coalesce(&#x27; &#x27; || j.tooth, &#x27;&#x27;), &#x27;, &#x27;)
+          from sched_session_jobs sj
+          join clinical_jobs j on j.id = sj.job_id
+          join catalog_procedures pr on pr.id = j.procedure_id
+         where sj.session_id = s.id) as treatments,
+       (select json_group_array(json_object(&#x27;id&#x27;, j.id, &#x27;procedure&#x27;, pr.name, &#x27;tooth&#x27;, j.tooth))
+          from sched_session_jobs sj
+          join clinical_jobs j on j.id = sj.job_id
+          join catalog_procedures pr on pr.id = j.procedure_id
+         where sj.session_id = s.id) as jobs
+from sched_sessions s
+join sched_chairs c on c.id = s.chair_id
+join core_staff d on d.id = s.dentist_id
+join patient_patients p on p.id = s.patient_id;
+
+-- One row per booking the rules refused. Written after the refused transaction has rolled back.
+create table sched_refusals (
+  id          integer primary key,
+  clinic_id   integer not null references core_clinics(id),
+  code        text not null,
+  refused_at  text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;))
+) strict;
+create index sched_refusals_by_time on sched_refusals (clinic_id, refused_at);
+</pre></details><h3>billing</h3><div class="cards"><div class="card"><h4>bill_payments</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span>→ core_branches</span></li><li><code>job_id</code><span>→ clinical_jobs</span></li><li><code>receipt_no</code><span></span></li><li><code>amount</code><span></span></li><li><code>method</code><span></span></li><li><code>reference</code><span></span></li><li><code>note</code><span></span></li><li><code>received_by</code><span>→ core_staff</span></li><li><code>paid_at</code><span></span></li><li><code>voided_at</code><span></span></li><li><code>voided_by</code><span>→ core_staff</span></li><li><code>void_reason</code><span></span></li></ul></div><div class="card"><h4>bill_request_keys</h4><ul><li><code>clinic_id</code><span>PK</span></li><li><code>request_key</code><span>PK</span></li><li><code>receipt_no</code><span></span></li></ul></div><div class="card"><h4>bill_expenses</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span>→ core_branches</span></li><li><code>category</code><span></span></li><li><code>description</code><span></span></li><li><code>amount</code><span></span></li><li><code>method</code><span></span></li><li><code>spent_on</code><span></span></li><li><code>entered_by</code><span>→ core_staff</span></li><li><code>created_at</code><span></span></li></ul></div><div class="card"><h4>bill_cash_closings</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span>→ core_branches</span></li><li><code>day</code><span></span></li><li><code>opening_cash</code><span></span></li><li><code>expected_cash</code><span></span></li><li><code>counted_cash</code><span></span></li><li><code>difference</code><span></span></li><li><code>note</code><span></span></li><li><code>closed_by</code><span>→ core_staff</span></li><li><code>closed_at</code><span></span></li></ul></div><div class="card"><h4>bill_job_balances (view, calculated)</h4><ul><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span></span></li><li><code>job_id</code><span></span></li><li><code>status</code><span></span></li><li><code>net_price</code><span></span></li><li><code>paid</code><span></span></li><li><code>balance</code><span></span></li></ul></div><div class="card"><h4>bill_job_details (view, calculated)</h4><ul><li><code>id</code><span></span></li><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span></span></li><li><code>procedure</code><span></span></li><li><code>tooth</code><span></span></li><li><code>dentist_id</code><span></span></li><li><code>dentist</code><span></span></li><li><code>status</code><span></span></li><li><code>planned_sessions</code><span></span></li><li><code>agreed_price</code><span></span></li><li><code>discount</code><span></span></li><li><code>minutes</code><span></span></li><li><code>sessions_done</code><span></span></li><li><code>paid</code><span></span></li><li><code>balance</code><span></span></li></ul></div><div class="card"><h4>bill_payment_details (view, calculated)</h4><ul><li><code>id</code><span></span></li><li><code>clinic_id</code><span></span></li><li><code>branch_id</code><span></span></li><li><code>job_id</code><span></span></li><li><code>receipt_no</code><span></span></li><li><code>patient_id</code><span></span></li><li><code>patient</code><span></span></li><li><code>procedure</code><span></span></li><li><code>amount</code><span></span></li><li><code>method</code><span></span></li><li><code>paid_at</code><span></span></li><li><code>voided</code><span></span></li><li><code>void_reason</code><span></span></li></ul></div></div><details><summary>SQL that creates it (06_billing.sql)</summary><pre>-- Module: billing and finance. Depends on: core, clinical.
+
+-- Money received (negative = refund). Rows are never edited or deleted, only voided.
+-- One handover of cash covering two jobs = two rows with the same receipt_no.
+create table bill_payments (
+  id          integer primary key,
+  clinic_id   integer not null,
+  branch_id   integer not null,
+  job_id      integer not null,
+  receipt_no  integer not null,
+  amount      integer not null check (amount &lt;&gt; 0),
+  method      text not null check (method in (&#x27;cash&#x27;,&#x27;card&#x27;,&#x27;bank_transfer&#x27;,&#x27;mobile_wallet&#x27;)),
+  reference   text,           -- bank / Easypaisa / JazzCash transaction id
+  note        text,
+  received_by integer not null,
+  paid_at     text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  voided_at   text,
+  voided_by   integer,
+  void_reason text,
+  check ((voided_at is null) = (void_reason is null)),
+  check (amount &gt; 0 or note is not null),  -- a refund must say why
+  unique (clinic_id, receipt_no, job_id),
+  foreign key (clinic_id, branch_id)   references core_branches (clinic_id, id),
+  foreign key (clinic_id, job_id)      references clinical_jobs (clinic_id, id),
+  foreign key (clinic_id, received_by) references core_staff (clinic_id, id),
+  foreign key (clinic_id, voided_by)   references core_staff (clinic_id, id)
+) strict;
+create index bill_payments_by_job on bill_payments (job_id);
+create index bill_payments_by_day on bill_payments (clinic_id, paid_at);
+
+-- The screen sends one random key per payment or refund. Sent again after a dropped connection,
+-- the same key returns the first receipt instead of taking the money twice.
+create table bill_request_keys (
+  clinic_id   integer not null references core_clinics(id),
+  request_key text not null,
+  receipt_no  integer not null,
+  primary key (clinic_id, request_key)
+) strict;
+
+create trigger bill_no_delete before delete on bill_payments
+begin
+  select raise(abort, &#x27;payments cannot be deleted; void them&#x27;);
+end;
+
+create trigger bill_no_edit before update on bill_payments
+  when old.voided_at is not null
+    or new.id is not old.id or new.clinic_id is not old.clinic_id
+    or new.branch_id is not old.branch_id or new.job_id is not old.job_id
+    or new.receipt_no is not old.receipt_no or new.amount is not old.amount
+    or new.method is not old.method or new.reference is not old.reference
+    or new.note is not old.note or new.received_by is not old.received_by
+    or new.paid_at is not old.paid_at
+begin
+  select raise(abort, &#x27;payments cannot be edited; void and enter again&#x27;);
+end;
+
+create table bill_expenses (
+  id          integer primary key,
+  clinic_id   integer not null,
+  branch_id   integer not null,
+  category    text not null check (category in
+              (&#x27;lab&#x27;,&#x27;material&#x27;,&#x27;salary&#x27;,&#x27;rent&#x27;,&#x27;utility&#x27;,&#x27;equipment&#x27;,&#x27;other&#x27;)),
+  description text,
+  amount      integer not null check (amount &gt; 0),
+  method      text not null check (method in (&#x27;cash&#x27;,&#x27;card&#x27;,&#x27;bank_transfer&#x27;,&#x27;mobile_wallet&#x27;)),
+  spent_on    text not null check (spent_on = date(spent_on)),
+  entered_by  integer not null,
+  created_at  text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  foreign key (clinic_id, branch_id)  references core_branches (clinic_id, id),
+  foreign key (clinic_id, entered_by) references core_staff (clinic_id, id)
+) strict;
+create index bill_expenses_by_day on bill_expenses (clinic_id, spent_on);
+
+-- End of day: what the drawer should hold against what was counted.
+create table bill_cash_closings (
+  id            integer primary key,
+  clinic_id     integer not null,
+  branch_id     integer not null,
+  day           text not null,
+  opening_cash  integer not null default 0,
+  expected_cash integer not null,
+  counted_cash  integer not null,
+  difference    integer generated always as (counted_cash - expected_cash) stored,
+  note          text,
+  closed_by     integer not null,
+  closed_at     text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  unique (branch_id, day),
+  foreign key (clinic_id, branch_id) references core_branches (clinic_id, id),
+  foreign key (clinic_id, closed_by) references core_staff (clinic_id, id)
+) strict;
+
+-- Balances are calculated, never stored, so they cannot drift.
+-- A cancelled job is owed nothing; to charge for partial work, lower the price and mark it done.
+create view bill_job_balances as
+select j.clinic_id, j.patient_id, j.id as job_id, j.status,
+       case when j.status = &#x27;cancelled&#x27; then 0 else j.agreed_price - j.discount end as net_price,
+       coalesce(sum(p.amount), 0) as paid,
+       case when j.status = &#x27;cancelled&#x27; then 0 else j.agreed_price - j.discount end
+         - coalesce(sum(p.amount), 0) as balance
+from clinical_jobs j
+left join bill_payments p on p.job_id = j.id and p.voided_at is null
+group by j.id;
+
+-- A job with its progress and its money, for the screens.
+create view bill_job_details as
+select j.id, j.clinic_id, j.patient_id, pr.name as procedure, j.tooth, j.dentist_id, d.full_name as dentist, j.status,
+       j.planned_sessions, j.agreed_price, j.discount, pr.default_minutes as minutes,
+       (select count(*) from sched_session_jobs sj join sched_sessions s on s.id = sj.session_id
+         where sj.job_id = j.id and s.status = &#x27;completed&#x27;) as sessions_done,
+       (select b.paid    from bill_job_balances b where b.job_id = j.id) as paid,
+       (select b.balance from bill_job_balances b where b.job_id = j.id) as balance
+from clinical_jobs j
+join catalog_procedures pr on pr.id = j.procedure_id
+left join core_staff d on d.id = j.dentist_id;
+
+create view bill_payment_details as
+select p.id, p.clinic_id, p.branch_id, p.job_id, p.receipt_no, j.patient_id, pt.full_name as patient,
+       pr.name as procedure, p.amount, p.method, p.paid_at,
+       p.voided_at is not null as voided, p.void_reason
+from bill_payments p
+join clinical_jobs j on j.id = p.job_id
+join catalog_procedures pr on pr.id = j.procedure_id
+join patient_patients pt on pt.id = j.patient_id;
+</pre></details><h3>followups</h3><div class="cards"><div class="card"><h4>followup_followups</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span>→ patient_patients</span></li><li><code>job_id</code><span>→ clinical_jobs</span></li><li><code>due_on</code><span></span></li><li><code>reason</code><span></span></li><li><code>status</code><span></span></li><li><code>outcome</code><span></span></li><li><code>handled_by</code><span>→ core_staff</span></li><li><code>handled_at</code><span></span></li><li><code>created_at</code><span></span></li></ul></div></div><details><summary>SQL that creates it (07_followups.sql)</summary><pre>-- Module: follow-ups. Depends on: core, patients, catalog, clinical.
+
+create table followup_followups (
+  id         integer primary key,
+  clinic_id  integer not null,
+  patient_id integer not null,
+  job_id     integer,
+  due_on     text not null check (due_on = date(due_on)),
+  reason     text not null check (reason in (&#x27;follow_up&#x27;,&#x27;recall&#x27;,&#x27;dues&#x27;)),
+  status     text not null default &#x27;pending&#x27; check (status in (&#x27;pending&#x27;,&#x27;done&#x27;,&#x27;cancelled&#x27;)),
+  outcome    text,            -- &quot;will come next week&quot;, &quot;no answer&quot;
+  handled_by integer,
+  handled_at text,
+  created_at text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  foreign key (clinic_id, patient_id) references patient_patients (clinic_id, id),
+  foreign key (clinic_id, job_id, patient_id) references clinical_jobs (clinic_id, id, patient_id),
+  foreign key (clinic_id, handled_by) references core_staff (clinic_id, id)
+) strict;
+create index followup_due on followup_followups (clinic_id, due_on) where status = &#x27;pending&#x27;;
+create unique index followup_one_pending on followup_followups (job_id, reason)
+  where status = &#x27;pending&#x27;;
+
+-- Finishing a job stamps the time and queues the follow-up.
+create trigger followup_after_job_done after update of status on clinical_jobs
+  when new.status = &#x27;done&#x27; and old.status &lt;&gt; &#x27;done&#x27;
+begin
+  update clinical_jobs set completed_at = datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;) where id = new.id;
+  insert or ignore into followup_followups (clinic_id, patient_id, job_id, due_on, reason)
+  select new.clinic_id, new.patient_id, new.id,
+         date(&#x27;now&#x27;, &#x27;+5 hours&#x27;, &#x27;+&#x27; || p.follow_up_days || &#x27; days&#x27;), &#x27;follow_up&#x27;
+  from catalog_procedures p
+  where p.id = new.procedure_id and p.follow_up_days is not null;
+end;
+</pre></details><h3>platform</h3><div class="cards"><div class="card"><h4>platform_context</h4><ul><li><code>id</code><span>PK</span></li><li><code>user_id</code><span></span></li><li><code>actor</code><span></span></li></ul></div><div class="card"><h4>platform_audit_log</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>table_name</code><span></span></li><li><code>row_id</code><span></span></li><li><code>action</code><span></span></li><li><code>old_row</code><span></span></li><li><code>new_row</code><span></span></li><li><code>user_id</code><span></span></li><li><code>actor</code><span></span></li><li><code>at</code><span></span></li></ul></div><div class="card"><h4>platform_outbox_events</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>event</code><span></span></li><li><code>payload</code><span></span></li><li><code>created_at</code><span></span></li><li><code>processed_at</code><span></span></li><li><code>attempts</code><span></span></li></ul></div></div><details><summary>SQL that creates it (08_platform.sql)</summary><pre>-- Module: platform (audit log and event outbox for future add-ons). Built on all the above.
+
+-- SQLite has no session variables: the app writes who is acting at the start of each
+-- write transaction. SQLite allows one writer at a time, so this is safe.
+create table platform_context (
+  id      integer primary key check (id = 1),
+  user_id integer,
+  actor   text not null default &#x27;staff&#x27; check (actor in (&#x27;staff&#x27;,&#x27;patient&#x27;,&#x27;addon&#x27;,&#x27;ai_agent&#x27;))
+) strict;
+insert into platform_context (id) values (1);
+
+create table platform_audit_log (
+  id         integer primary key,
+  clinic_id  integer not null,
+  table_name text not null,
+  row_id     integer not null,
+  action     text not null,
+  old_row    text,   -- JSON
+  new_row    text,   -- JSON
+  user_id    integer,
+  actor      text not null,
+  at         text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;))
+) strict;
+create index platform_audit_by_row on platform_audit_log (table_name, row_id);
+
+create trigger platform_audit_session_new after insert on sched_sessions
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, new_row, user_id, actor)
+  select new.clinic_id, &#x27;sched_sessions&#x27;, new.id, &#x27;INSERT&#x27;,
+         json_object(&#x27;kind&#x27;, new.kind, &#x27;starts_at&#x27;, new.starts_at, &#x27;ends_at&#x27;, new.ends_at, &#x27;status&#x27;, new.status,
+                     &#x27;dentist_id&#x27;, new.dentist_id, &#x27;chair_id&#x27;, new.chair_id,
+                     &#x27;override_reason&#x27;, new.override_reason),
+         user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_session after update on sched_sessions
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, new_row, user_id, actor)
+  select new.clinic_id, &#x27;sched_sessions&#x27;, new.id, &#x27;UPDATE&#x27;,
+         json_object(&#x27;starts_at&#x27;, old.starts_at, &#x27;ends_at&#x27;, old.ends_at, &#x27;status&#x27;, old.status,
+                     &#x27;dentist_id&#x27;, old.dentist_id, &#x27;chair_id&#x27;, old.chair_id, &#x27;notes&#x27;, old.notes),
+         json_object(&#x27;starts_at&#x27;, new.starts_at, &#x27;ends_at&#x27;, new.ends_at, &#x27;status&#x27;, new.status,
+                     &#x27;dentist_id&#x27;, new.dentist_id, &#x27;chair_id&#x27;, new.chair_id, &#x27;notes&#x27;, new.notes),
+         user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_visit_job_added after insert on sched_session_jobs
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, new_row, user_id, actor)
+  select new.clinic_id, &#x27;sched_session_jobs&#x27;, new.session_id, &#x27;INSERT&#x27;,
+         json_object(&#x27;job_id&#x27;, new.job_id), user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_visit_job_removed after delete on sched_session_jobs
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, user_id, actor)
+  select old.clinic_id, &#x27;sched_session_jobs&#x27;, old.session_id, &#x27;DELETE&#x27;,
+         json_object(&#x27;job_id&#x27;, old.job_id), user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_job_new after insert on clinical_jobs
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, new_row, user_id, actor)
+  select new.clinic_id, &#x27;clinical_jobs&#x27;, new.id, &#x27;INSERT&#x27;,
+         json_object(&#x27;agreed_price&#x27;, new.agreed_price, &#x27;discount&#x27;, new.discount,
+                     &#x27;checkup_session_id&#x27;, new.checkup_session_id,
+                     &#x27;checkup_skip_reason&#x27;, new.checkup_skip_reason),
+         user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_job after update on clinical_jobs
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, new_row, user_id, actor)
+  select new.clinic_id, &#x27;clinical_jobs&#x27;, new.id, &#x27;UPDATE&#x27;,
+         json_object(&#x27;agreed_price&#x27;, old.agreed_price, &#x27;discount&#x27;, old.discount, &#x27;status&#x27;, old.status),
+         json_object(&#x27;agreed_price&#x27;, new.agreed_price, &#x27;discount&#x27;, new.discount, &#x27;status&#x27;, new.status),
+         user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_payment after update on bill_payments
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, new_row, user_id, actor)
+  select new.clinic_id, &#x27;bill_payments&#x27;, new.id, &#x27;VOID&#x27;,
+         json_object(&#x27;amount&#x27;, new.amount, &#x27;void_reason&#x27;, new.void_reason),
+         user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_patient after update on patient_patients
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, new_row, user_id, actor)
+  select new.clinic_id, &#x27;patient_patients&#x27;, new.id, &#x27;UPDATE&#x27;,
+         json_object(&#x27;full_name&#x27;, old.full_name, &#x27;date_of_birth&#x27;, old.date_of_birth, &#x27;address&#x27;, old.address,
+                     &#x27;phone&#x27;, old.phone, &#x27;email&#x27;, old.email, &#x27;medical_alerts&#x27;, old.medical_alerts, &#x27;consent&#x27;, old.contact_consent),
+         json_object(&#x27;full_name&#x27;, new.full_name, &#x27;date_of_birth&#x27;, new.date_of_birth, &#x27;address&#x27;, new.address,
+                     &#x27;phone&#x27;, new.phone, &#x27;email&#x27;, new.email, &#x27;medical_alerts&#x27;, new.medical_alerts, &#x27;consent&#x27;, new.contact_consent),
+         user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_staff after update on core_staff
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, new_row, user_id, actor)
+  select new.clinic_id, &#x27;core_staff&#x27;, new.id, &#x27;UPDATE&#x27;,
+         json_object(&#x27;full_name&#x27;, old.full_name, &#x27;role&#x27;, old.role, &#x27;takes_patients&#x27;, old.takes_patients, &#x27;active&#x27;, old.active),
+         json_object(&#x27;full_name&#x27;, new.full_name, &#x27;role&#x27;, new.role, &#x27;takes_patients&#x27;, new.takes_patients, &#x27;active&#x27;, new.active),
+         user_id, actor from platform_context;
+end;
+
+create trigger platform_audit_price after update on catalog_procedures
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, new_row, user_id, actor)
+  select new.clinic_id, &#x27;catalog_procedures&#x27;, new.id, &#x27;UPDATE&#x27;,
+         json_object(&#x27;name&#x27;, old.name, &#x27;default_price&#x27;, old.default_price, &#x27;active&#x27;, old.active),
+         json_object(&#x27;name&#x27;, new.name, &#x27;default_price&#x27;, new.default_price, &#x27;active&#x27;, new.active),
+         user_id, actor from platform_context;
+end;
+
+-- Events are written in the same transaction as the change; a worker sends them later.
+create table platform_outbox_events (
+  id           integer primary key,
+  clinic_id    integer not null,
+  event        text not null,
+  payload      text not null,  -- JSON
+  created_at   text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  processed_at text,
+  attempts     integer not null default 0
+) strict;
+create index platform_unsent on platform_outbox_events (clinic_id, id) where processed_at is null;
+
+create trigger platform_event_booked after insert on sched_sessions
+begin
+  insert into platform_outbox_events (clinic_id, event, payload)
+  values (new.clinic_id, &#x27;appointment.booked&#x27;,
+          json_object(&#x27;session_id&#x27;, new.id, &#x27;patient_id&#x27;, new.patient_id, &#x27;starts_at&#x27;, new.starts_at));
+end;
+
+create trigger platform_event_changed after update on sched_sessions
+  when new.starts_at is not old.starts_at or new.dentist_id is not old.dentist_id
+    or new.status is not old.status
+begin
+  insert into platform_outbox_events (clinic_id, event, payload)
+  values (new.clinic_id,
+          case when new.starts_at is not old.starts_at or new.dentist_id is not old.dentist_id
+               then &#x27;appointment.rescheduled&#x27; else &#x27;appointment.&#x27; || new.status end,
+          json_object(&#x27;session_id&#x27;, new.id, &#x27;patient_id&#x27;, new.patient_id, &#x27;starts_at&#x27;, new.starts_at));
+end;
+
+create trigger platform_event_change_requested after insert on sched_change_requests
+begin
+  insert into platform_outbox_events (clinic_id, event, payload)
+  values (new.clinic_id, &#x27;change.requested&#x27;,
+          json_object(&#x27;request_id&#x27;, new.id, &#x27;session_id&#x27;, new.session_id, &#x27;patient_id&#x27;, new.patient_id));
+end;
+
+create trigger platform_event_change_answered after update of status on sched_change_requests
+begin
+  insert into platform_outbox_events (clinic_id, event, payload)
+  values (new.clinic_id, &#x27;change.&#x27; || new.status,
+          json_object(&#x27;request_id&#x27;, new.id, &#x27;session_id&#x27;, new.session_id, &#x27;patient_id&#x27;, new.patient_id));
+end;
+
+create trigger platform_event_payment after insert on bill_payments
+begin
+  insert into platform_outbox_events (clinic_id, event, payload)
+  values (new.clinic_id, &#x27;payment.received&#x27;,
+          json_object(&#x27;payment_id&#x27;, new.id, &#x27;job_id&#x27;, new.job_id, &#x27;amount&#x27;, new.amount));
+end;
+
+create trigger platform_event_job_done after update of status on clinical_jobs
+  when new.status = &#x27;done&#x27; and old.status &lt;&gt; &#x27;done&#x27;
+begin
+  insert into platform_outbox_events (clinic_id, event, payload)
+  values (new.clinic_id, &#x27;treatment.completed&#x27;,
+          json_object(&#x27;job_id&#x27;, new.id, &#x27;patient_id&#x27;, new.patient_id));
+end;
+</pre></details><h3>auth</h3><div class="cards"><div class="card"><h4>auth_users</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>staff_id</code><span>→ core_staff</span></li><li><code>username</code><span></span></li><li><code>password_hash</code><span></span></li><li><code>must_change_password</code><span></span></li><li><code>failed_tries</code><span></span></li><li><code>locked_until</code><span></span></li><li><code>two_step_secret</code><span></span></li><li><code>two_step_enabled</code><span></span></li><li><code>two_step_last_step</code><span></span></li><li><code>external_auth_id</code><span></span></li><li><code>created_at</code><span></span></li></ul></div><div class="card"><h4>auth_tokens</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>user_id</code><span>→ auth_users</span></li><li><code>token_hash</code><span></span></li><li><code>created_at</code><span></span></li><li><code>expires_at</code><span></span></li><li><code>revoked</code><span></span></li></ul></div></div><details><summary>SQL that creates it (09_auth.sql)</summary><pre>-- Module: auth (staff logins). Depends on: core.
+-- Passwords and tokens are stored only as hashes.
+
+create table auth_users (
+  id                   integer primary key,
+  clinic_id            integer not null,
+  staff_id             integer not null,
+  username             text not null unique check (username = lower(trim(username)) and username &lt;&gt; &#x27;&#x27;),  -- unique across all clinics
+  password_hash        text not null,       -- Argon2
+  must_change_password integer not null default 1 check (must_change_password in (0,1)),
+  failed_tries         integer not null default 0,
+  locked_until         text,
+  two_step_secret      text,
+  two_step_enabled     integer not null default 0 check (two_step_enabled in (0,1)),
+  two_step_last_step   integer,             -- the last code used, so it cannot be used twice
+  external_auth_id     text unique,         -- for a future outside login service
+  created_at           text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  check (two_step_enabled = 0 or two_step_secret is not null),
+  unique (clinic_id, id),
+  unique (clinic_id, staff_id),
+  foreign key (clinic_id, staff_id) references core_staff (clinic_id, id)
+) strict;
+
+create table auth_tokens (
+  id          integer primary key,
+  clinic_id   integer not null,
+  user_id     integer not null,
+  token_hash  text not null unique,         -- sha256; the token itself is only in the browser
+  created_at  text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  expires_at  text not null,
+  revoked     integer not null default 0 check (revoked in (0,1)),
+  foreign key (clinic_id, user_id) references auth_users (clinic_id, id)
+) strict;
+create index auth_tokens_by_user on auth_tokens (user_id);
+</pre></details><h3>portal</h3><div class="cards"><div class="card"><h4>portal_settings</h4><ul><li><code>clinic_id</code><span>PK</span></li><li><code>portal_enabled</code><span></span></li><li><code>move_mode</code><span></span></li><li><code>cancel_mode</code><span></span></li><li><code>change_cutoff_hours</code><span></span></li><li><code>reminder_hours</code><span></span></li></ul></div><div class="card"><h4>portal_links</h4><ul><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span>PK</span></li><li><code>version</code><span></span></li></ul></div><div class="card"><h4>portal_sessions</h4><ul><li><code>id</code><span>PK</span></li><li><code>clinic_id</code><span></span></li><li><code>patient_id</code><span>→ patient_patients</span></li><li><code>link_version</code><span></span></li><li><code>token_hash</code><span></span></li><li><code>created_at</code><span></span></li><li><code>expires_at</code><span></span></li></ul></div></div><details><summary>SQL that creates it (10_portal.sql)</summary><pre>-- Module: portal (a patient&#x27;s private link, no password). Depends on: core, patients, platform.
+
+-- What patients may do online. Every clinic gets a row with these defaults.
+create table portal_settings (
+  clinic_id           integer primary key references core_clinics(id),
+  portal_enabled      integer not null default 1 check (portal_enabled in (0,1)),
+  move_mode           text not null default &#x27;self&#x27; check (move_mode in (&#x27;self&#x27;,&#x27;request&#x27;,&#x27;off&#x27;)),
+  cancel_mode         text not null default &#x27;self&#x27; check (cancel_mode in (&#x27;self&#x27;,&#x27;request&#x27;,&#x27;off&#x27;)),
+  change_cutoff_hours integer not null default 24 check (change_cutoff_hours between 0 and 168),
+  reminder_hours      integer not null default 24 check (reminder_hours between 1 and 168)
+) strict;
+
+create trigger portal_settings_for_new_clinic after insert on core_clinics
+begin
+  insert into portal_settings (clinic_id) values (new.id);
+end;
+
+create trigger platform_audit_portal_settings after update on portal_settings
+begin
+  insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, new_row, user_id, actor)
+  select new.clinic_id, &#x27;portal_settings&#x27;, new.clinic_id, &#x27;UPDATE&#x27;,
+         json_object(&#x27;portal_enabled&#x27;, old.portal_enabled, &#x27;move_mode&#x27;, old.move_mode, &#x27;cancel_mode&#x27;, old.cancel_mode,
+                     &#x27;change_cutoff_hours&#x27;, old.change_cutoff_hours, &#x27;reminder_hours&#x27;, old.reminder_hours),
+         json_object(&#x27;portal_enabled&#x27;, new.portal_enabled, &#x27;move_mode&#x27;, new.move_mode, &#x27;cancel_mode&#x27;, new.cancel_mode,
+                     &#x27;change_cutoff_hours&#x27;, new.change_cutoff_hours, &#x27;reminder_hours&#x27;, new.reminder_hours),
+         user_id, actor from platform_context;
+end;
+
+-- The version inside a patient&#x27;s link. No row = version 1. Raising it stops every older link.
+create table portal_links (
+  clinic_id  integer not null,
+  patient_id integer primary key,
+  version    integer not null check (version &gt; 0),
+  foreign key (clinic_id, patient_id) references patient_patients (clinic_id, id)
+) strict;
+
+-- An opened link. Only the hash is stored; it stops working when the link is replaced.
+create table portal_sessions (
+  id           integer primary key,
+  clinic_id    integer not null,
+  patient_id   integer not null,
+  link_version integer not null,
+  token_hash   text not null unique,
+  created_at   text not null default (datetime(&#x27;now&#x27;,&#x27;+5 hours&#x27;)),
+  expires_at   text not null,
+  foreign key (clinic_id, patient_id) references patient_patients (clinic_id, id)
+) strict;
+</pre></details>
+<h2>8. To confirm with clinics</h2>
+<p>Money is whole rupees. Families share phone numbers. A dentist may be double-booked only with a written reason.</p>
+</main></body></html>

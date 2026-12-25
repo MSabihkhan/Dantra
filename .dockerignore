@@ -1,0 +1,20 @@
+# Nothing goes into the image unless it is listed here with "!".
+# So .env, databases, db/files, website/, video/, "sound effects/", tests/ and .git stay out.
+*
+!requirements.txt
+!app
+!db/db.py
+!db/queries.sql
+!db/schema
+!addons
+!web
+
+# Never, even inside the folders above
+**/.env*
+**/*.db
+**/*.db-*
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/test_*.py
+web/dist

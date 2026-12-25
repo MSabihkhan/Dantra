@@ -1,0 +1,30 @@
+/* The paper copy. Hidden on screen; when printing, it is the only thing on the page.
+   Works on 58 and 80 mm rolls and in the corner of an A4 page. */
+.receipt-paper {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 4mm;
+  }
+  html:has(.receipt-paper),
+  body:has(> .receipt-paper) {
+    position: static !important;
+    overflow: visible !important;
+    min-height: 0 !important;
+    height: auto !important;
+    background: white !important;
+  }
+  body:has(> .receipt-paper) > *:not(.receipt-paper) {
+    display: none !important;
+  }
+  .receipt-paper {
+    display: block;
+    width: 100%;
+    max-width: 72mm;
+    color: black;
+    font-size: 11pt;
+    line-height: 1.35;
+  }
+}

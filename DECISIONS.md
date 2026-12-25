@@ -30,7 +30,7 @@ Short record. Update it when a decision changes. Visual version: [docs/db-design
 | 2026-12-25 | **Patients can move or cancel visits themselves** from their private link, choosing only free slots | Sabih's call; replaces "requests only". Per clinic: move and cancel each set to self / request / off |
 | 2026-12-25 | Online changes stop a set number of hours before the visit (default 24); reminder time is also a setting | Sabih's call. Both start at 24 for now, so the reminder arrives as online changes close; the email then says to call |
 | 2026-12-25 | Moving a visit drops its old override reason | A moved emergency could land on a busy dentist unnoticed |
-| 2026-12-25 | **Clinics can sign themselves up** at `/signup`: 14 free days, then 3 days' grace, then read-only | Sabih asked for sign-up; the lengths are a first guess to confirm. Off unless `DENTAL_SIGNUP=1`; the days are `DENTAL_TRIAL_DAYS` |
+| 2026-12-25 | **Clinics can sign themselves up** at `/signup`: 30 free days, then 3 days' grace, then read-only | Sabih's price: first month free, then Rs 4,999 a month for a clinic, shown on the website's `/pricing`. Off until switched on at `/admin`; the days are `DENTAL_TRIAL_DAYS` |
 | 2026-12-25 | Setup is 4 short steps (clinic, team, hours, prices) that can be left and continued | What is missing is read from the clinic's real data, so nothing extra is stored |
 
 ## Look
@@ -54,7 +54,7 @@ Backend `app/`, screens `web/`, email add-on `addons/`. Shared contract: [docs/a
 - One server gives both the screens and the API, so a clinic needs one web link.
 
 ## Before a pilot goes online
-- Sign-up: write terms and a privacy policy and link them on the form, then open sign-up on the admin page. Add the app's address as a button on the website.
+- Sign-up: write terms and a privacy policy and link them on the form, then open sign-up on the admin page. The website already links to it.
 - A database made before sign-up existed needs `db/schema/11_signup.sql` run on it once; one made before the admin page needs `12_control.sql`.
 - Real HTTPS address. Set `DENTAL_PORTAL_SECRET` (32+ random characters; without it the patient page is off) and `DENTAL_SITE_URL`.
 - Keep `DENTAL_SECURE_COOKIE` at 1. Run **one** server process: login limits are kept in memory.

@@ -88,7 +88,7 @@ export default function LoginPage() {
             {signup.data?.open && (
               <p>
                 New clinic?{' '}
-                <Link to="/signup" className="inline-block py-2 font-medium text-primary underline-offset-4 hover:underline">
+                <Link to="/signup" className="inline-block py-3 font-medium text-primary underline-offset-4 hover:underline">
                   Try it free for {signup.data.trial_days} days
                 </Link>
               </p>

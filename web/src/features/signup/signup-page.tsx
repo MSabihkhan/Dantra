@@ -45,13 +45,13 @@ export default function SignupPage() {
           data.open ? (
             <SignupForm onBusy={setBusy} onCreated={() => setCreated(true)} />
           ) : (
-            <p className="text-sm text-muted-foreground">New clinics are added by hand for now. Write to <ContactLink /> and we will set up your account.</p>
+            <p className="text-muted-foreground [&_a]:py-3">New clinics are added by hand for now. Write to <ContactLink /> and we will set up your account.</p>
           )
         }
       </QueryView>
       <p className="mt-5 text-center text-sm text-muted-foreground">
         Already have an account?{' '}
-        <Link to="/login" className="inline-block py-2 font-medium text-primary underline-offset-4 hover:underline">
+        <Link to="/login" className="inline-block py-3 font-medium text-primary underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>
@@ -85,28 +85,32 @@ function SignupForm({ onBusy, onCreated }: { onBusy: (busy: boolean) => void; on
 
   return (
     <form noValidate className="grid gap-4" onSubmit={(e) => void submit(e)}>
-      <FormField label="Clinic name" error={errors.clinic_name?.message}>
-        {(field) => <Input {...field} {...form.register('clinic_name')} autoComplete="organization" autoCapitalize="words" autoFocus />}
-      </FormField>
-      <FormField label="Your full name" error={errors.full_name?.message}>
-        {(field) => (
-          <Input
-            {...field}
-            {...form.register('full_name', {
-              // Suggest a username until they type their own.
-              onChange: (e) => !dirtyFields.username && form.setValue('username', usernameFrom(e.target.value)),
-            })}
-            autoComplete="name"
-            autoCapitalize="words"
-          />
-        )}
-      </FormField>
-      <FormField label="Mobile number" error={errors.phone?.message}>
-        {(field) => <Input {...field} {...form.register('phone')} type="tel" autoComplete="tel" placeholder="0300 1234567" />}
-      </FormField>
-      <FormField label="Email" error={errors.email?.message}>
-        {(field) => <Input {...field} {...form.register('email')} type="email" autoComplete="email" autoCapitalize="none" />}
-      </FormField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Clinic name" error={errors.clinic_name?.message}>
+          {(field) => <Input {...field} {...form.register('clinic_name')} autoComplete="organization" autoCapitalize="words" autoFocus />}
+        </FormField>
+        <FormField label="Your full name" error={errors.full_name?.message}>
+          {(field) => (
+            <Input
+              {...field}
+              {...form.register('full_name', {
+                // Suggest a username until they type their own.
+                onChange: (e) => !dirtyFields.username && form.setValue('username', usernameFrom(e.target.value)),
+              })}
+              autoComplete="name"
+              autoCapitalize="words"
+            />
+          )}
+        </FormField>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Mobile number" error={errors.phone?.message}>
+          {(field) => <Input {...field} {...form.register('phone')} type="tel" autoComplete="tel" placeholder="0300 1234567" />}
+        </FormField>
+        <FormField label="Email" error={errors.email?.message}>
+          {(field) => <Input {...field} {...form.register('email')} type="email" autoComplete="email" autoCapitalize="none" />}
+        </FormField>
+      </div>
       <FormField label="Username" hint="You type this to sign in." error={errors.username?.message}>
         {(field) => <Input {...field} {...form.register('username')} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} />}
       </FormField>

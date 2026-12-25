@@ -21,7 +21,7 @@ def test_a_new_clinic_starts_a_trial_and_is_logged_in(app, sql):
     me = client.get("/api/v1/auth/me").json()
     assert me == answer.json()
     assert (me["role"], me["username"], me["clinic"]["name"]) == ("owner", "sana.iqbal", "Smile Studio")
-    assert me["subscription"] == {"tier": "trial", "status": "active", "paid_until": "2027-01-18"}
+    assert me["subscription"] == {"tier": "trial", "status": "active", "paid_until": "2027-02-03"}
     assert [b["name"] for b in client.get("/api/v1/branches").json()] == ["Main branch"]
     assert client.get("/api/v1/staff").json()[0]["phone"] == "+923001234567"
     assert sql("select email from signup_signups") == [{"email": "sana@example.com"}]
@@ -66,7 +66,7 @@ def test_bad_fields_are_named(app, sql, field, value):
 
 def test_closed_unless_switched_on(settings, clock):
     app = create_app(replace(settings, signup=False))
-    assert browser(app).get("/api/v1/signup").json() == {"open": False, "trial_days": 14}
+    assert browser(app).get("/api/v1/signup").json() == {"open": False, "trial_days": 30}
     refused(sign_up(app)[1], "forbidden")
 
 
@@ -79,7 +79,7 @@ def test_sign_ups_are_limited_per_address(settings, clock):
 
 def test_the_trial_ends_after_its_grace(app, clock):
     client, _ = sign_up(app)
-    for day, status in (("2027-01-18", "active"), ("2027-01-19", "grace"), ("2027-01-21", "grace"), ("2027-01-22", "read_only")):
+    for day, status in (("2027-02-03", "active"), ("2027-02-04", "grace"), ("2027-02-06", "grace"), ("2027-02-07", "read_only")):
         clock.set(f"{day} 09:00")
         assert login(app, "sana.iqbal").get("/api/v1/auth/me").json()["subscription"]["status"] == status
 
@@ -89,7 +89,7 @@ def test_command_line_lists_clinics_and_lets_an_owner_back_in(app, settings, mon
     monkeypatch.setenv("DENTAL_DB_PATH", str(settings.db_path))
     cli.main(["clinics"])
     listed = capsys.readouterr().out
-    assert all(part in listed for part in ("Smile Studio", "trial", "2027-01-18", "Dr Sana Iqbal", "+923001234567", "sana@example.com"))
+    assert all(part in listed for part in ("Smile Studio", "trial", "2027-02-03", "Dr Sana Iqbal", "+923001234567", "sana@example.com"))
     cli.main(["reset-password", "--username", "Sana.Iqbal"])
     password = capsys.readouterr().out.splitlines()[0].split(": ")[1]
     refused(client.get("/api/v1/auth/me"), "not_logged_in")

@@ -7,7 +7,7 @@ DENTAL_PORTAL_SECRET  32+ random characters that sign patient links;  default no
 DENTAL_SITE_URL       https://clinic.example.com, for patient links  default the address staff are using
 DENTAL_SIGNUP         1 lets new clinics register themselves,         default 0
                       until the switch on the admin page is used
-DENTAL_TRIAL_DAYS     free days for a clinic that registers itself    default 14
+DENTAL_TRIAL_DAYS     free days for a clinic that registers itself    default 30
 DENTAL_DEV            1 shows the interactive API docs at /api/docs   default 0
 """
 import os
@@ -42,7 +42,7 @@ class Settings:
     site_url: str | None = None
     logins_per_minute: int = 10  # per IP address
     signup: bool = False
-    trial_days: int = 14
+    trial_days: int = 30
     signups_per_hour: int = 10  # per IP address, refused tries included
     portal_opens_per_minute: int = 300  # high: phones on one mobile network share an address; links cannot be guessed
 

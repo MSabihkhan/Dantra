@@ -9,6 +9,7 @@
 
 @theme inline {
     --font-mono: 'Geist Mono Variable', monospace;
+    --color-brand: #2447d8; /* The logo's cobalt, the same in light and dark. */
     --color-highlight: var(--highlight);
     --color-highlight-foreground: var(--highlight-foreground);
     --color-overlay: var(--overlay);

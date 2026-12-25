@@ -30,7 +30,7 @@ def test_lists_every_clinic_with_its_plan(app, clinic):
     first, second = admin(app).get(f"{URL}/clinics").json()
     assert (first["name"], first["tier"], first["status"], first["username"]) == ("Clinic", "pilot", "active", "owner")
     assert second == {"id": second["id"], "name": "Smile Studio", "created_at": second["created_at"], "tier": "trial",
-                      "paid_until": "2027-01-18", "grace_days": 3, "status": "active", "owner": "Dr Sana Iqbal",
+                      "paid_until": "2027-02-03", "grace_days": 3, "status": "active", "owner": "Dr Sana Iqbal",
                       "username": "sana.iqbal", "phone": "+923001234567", "email": "sana@example.com",
                       "last_login": second["last_login"]}
     assert second["last_login"]

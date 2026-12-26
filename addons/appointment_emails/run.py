@@ -9,6 +9,7 @@ DENTAL_SMTP_PASSWORD   for Gmail an "app password", never the normal one
 DENTAL_SMTP_HOST       default smtp.gmail.com
 DENTAL_EMAIL_CLINICS   clinic numbers that get emails, "1,4". Others get none, so a clinic
                        that signed itself up cannot send mail in our name until we allow it.
+DENTAL_MORNING_MINUTES how long before their day starts a dentist gets today's list, default 60; 0 = off
 DENTAL_DB_PATH, DENTAL_PORTAL_SECRET, DENTAL_SITE_URL   the same as for the clinic system
 """
 import os
@@ -20,6 +21,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from mailer import DEFAULTS, AppointmentMailer, SmtpSender, pakistan_now
+from morning import MorningMailer
 from portal_link import portal_link
 from templates import render
 
@@ -74,8 +76,12 @@ class ClinicReader:
             return portal_link(self.site, self.secret, patient_id, row["version"] if row else 1)
 
 
+def chosen_clinics(env):
+    return {int(n) for n in env.get("DENTAL_EMAIL_CLINICS", "").replace(",", " ").split()}
+
+
 def connect(env, sender):
-    clinics = {int(n) for n in env.get("DENTAL_EMAIL_CLINICS", "").replace(",", " ").split()}
+    clinics = chosen_clinics(env)
     if not clinics:
         raise SystemExit("Set DENTAL_EMAIL_CLINICS to the clinic numbers that should get emails, for example 1,4.\n"
                          "python -m app.cli clinics   shows the numbers.")
@@ -85,6 +91,11 @@ def connect(env, sender):
     reader = ClinicReader(db, clinics, env.get("DENTAL_PORTAL_SECRET"), env.get("DENTAL_SITE_URL"))
     return AppointmentMailer(db, db.with_name("emails.db"), sender, reader.address_of, sender.user,
                              reader.link_of, reader.settings_of)
+
+
+def connect_morning(env, mailer):
+    return MorningMailer(mailer.clinic, mailer.own, mailer.sender, chosen_clinics(env), mailer.from_address, mailer.now,
+                         env.get("DENTAL_SITE_URL"), int(env.get("DENTAL_MORNING_MINUTES") or 60))
 
 
 def sample(to):
@@ -108,10 +119,13 @@ def main(args):
                          "not the normal password.") from None
     except OSError as error:
         raise SystemExit(f"Could not reach the email service: {error}") from None
+    morning = connect_morning(env, mailer)
     print("Emails are on. Stop with Ctrl+C.")
     while True:
         try:
             mailer.run_once()
+            if morning.ahead:
+                morning.run_once()
         except sqlite3.OperationalError as error:  # the clinic system was saving just then
             print(f"Trying again in a minute: {error}")
         time.sleep(60)

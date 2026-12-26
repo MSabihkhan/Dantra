@@ -28,7 +28,7 @@ import { EmptyState } from '@/components/shared/states'
 import { BlurFade } from '@/components/ui/blur-fade'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { reminderMessage } from '@/features/visits/visit-text'
+import { aboutMessage, reminderMessage } from '@/features/visits/visit-text'
 import { addDays, formatDay, formatDayTime, formatTime, todayText } from '@/lib/datetime'
 import { cn } from '@/lib/utils'
 
@@ -146,6 +146,7 @@ async function markCame(id: number) {
 }
 
 function UnmarkedRow({ visit }: { visit: VisitContact }) {
+  const me = useMe()
   const came = useApiMutation(markCame)
   const setStatus = useSetVisitStatus()
   const busy = came.isPending || setStatus.isPending
@@ -167,7 +168,12 @@ function UnmarkedRow({ visit }: { visit: VisitContact }) {
         >
           No-show
         </Button>
-        <Phone phone={visit.phone} name={visit.full_name} variant="icons" />
+        <Phone
+          phone={visit.phone}
+          name={visit.full_name}
+          variant="icons"
+          message={aboutMessage({ name: visit.full_name, clinic: me.clinic.name, startsAt: visit.starts_at })}
+        />
       </div>
     </>
   )

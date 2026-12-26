@@ -21,6 +21,7 @@ import { useNow } from '@/hooks/use-now'
 import { formatDayNear, formatTimeRange } from '@/lib/datetime'
 import { can } from '@/lib/permissions'
 import { StatusButtons } from './status-buttons'
+import { visitMessage } from './visit-text'
 
 /** Everything about one visit. Open it from any screen; mount it only while it is open. */
 export function VisitSheet({ visitId, onClose }: { visitId: number; onClose: () => void }) {
@@ -59,7 +60,7 @@ function VisitDetails({ visit }: { visit: Visit }) {
         <span className="text-muted-foreground">{visit.chair}</span>
       </div>
       <StatusButtons visit={visit} now={now} className="*:flex-1" />
-      <Phone phone={visit.phone} name={visit.patient} />
+      <Phone phone={visit.phone} name={visit.patient} message={visitMessage(visit, me.clinic.name, now)} />
 
       {visit.complaint && <Block title="Complaint">{visit.complaint}</Block>}
       {visit.kind === 'treatment' && <Treatments visit={visit} />}

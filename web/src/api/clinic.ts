@@ -12,6 +12,7 @@ export interface Staff {
   id: number
   full_name: string
   phone?: string | null
+  email?: string | null
   role: Role
   takes_patients: boolean
   active: boolean
@@ -20,12 +21,13 @@ export interface Staff {
 export interface StaffCreate {
   full_name: string
   phone?: string | null
+  email?: string | null
   role: Role
   takes_patients: boolean
   username: string
   temporary_password: string
 }
-export type StaffUpdate = Pick<Staff, 'full_name' | 'phone' | 'role' | 'takes_patients' | 'active'>
+export type StaffUpdate = Pick<Staff, 'full_name' | 'phone' | 'email' | 'role' | 'takes_patients' | 'active'>
 
 export interface WorkingHours {
   id: number

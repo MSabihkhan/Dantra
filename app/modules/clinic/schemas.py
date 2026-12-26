@@ -2,7 +2,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from app.core.types import Clock, Day, Id, Line, Minute, Name, NewPassword, Phone, Request, Role
+from app.core.types import Clock, Day, Email, Id, Line, Minute, Name, NewPassword, Phone, Request, Role
 
 Username = Annotated[str, StringConstraints(to_lower=True, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{2,39}$")]
 
@@ -45,6 +45,7 @@ class ChairOut(BaseModel):
 class StaffIn(Request):
     full_name: Name
     phone: Phone | None = None
+    email: Email | None = None
     role: Role
     takes_patients: bool
     username: Username
@@ -54,6 +55,7 @@ class StaffIn(Request):
 class StaffPatch(Request):
     full_name: Name = None
     phone: Phone | None = None
+    email: Email | None = None
     role: Role = None
     takes_patients: bool = None
     active: bool = None
@@ -63,6 +65,7 @@ class StaffOut(BaseModel):
     id: int
     full_name: str
     phone: str | None
+    email: str | None
     role: Role
     takes_patients: bool
     active: bool

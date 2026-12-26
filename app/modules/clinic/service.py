@@ -23,7 +23,7 @@ class ClinicService(BaseService[ClinicRepository]):
             uow.principal = Principal(staff_id=None, clinic_id=clinic_id, role="owner")
             repo = ClinicRepository(uow)
             repo.add_branch(name=branch, address=None, phone=None)
-            staff_id = repo.add_staff(owner, phone, "owner", True)
+            staff_id = repo.add_staff(owner, phone, email, "owner", True)
             repo.add_login(staff_id, username, password_hash, must_change=False)
             if email is not None:
                 uow.run("add_signup", email=email)
@@ -70,10 +70,10 @@ class ClinicService(BaseService[ClinicRepository]):
             return repo.all_staff()
 
     def add_staff(self, full_name: str, phone: str | None, role: str, takes_patients: bool, username: str,
-                  temporary_password: str, must_change: bool = True) -> dict:
+                  temporary_password: str, email: str | None = None, must_change: bool = True) -> dict:
         password_hash = security.hash_password(temporary_password)
         with self.write() as repo:
-            staff_id = repo.add_staff(full_name, phone, role, takes_patients)
+            staff_id = repo.add_staff(full_name, phone, email, role, takes_patients)
             repo.add_login(staff_id, username, password_hash, must_change)
             return repo.staff(staff_id)
 

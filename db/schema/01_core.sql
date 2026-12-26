@@ -38,6 +38,7 @@ create table core_staff (
   clinic_id       integer not null references core_clinics(id),
   full_name       text not null,
   phone           text,
+  email           text,  -- the morning email goes here (addons/appointment_emails)
   role            text not null check (role in ('owner','dentist','receptionist')),
   takes_patients  integer not null default 0 check (takes_patients in (0,1)),  -- owners often treat too
   active          integer not null default 1 check (active in (0,1)),

@@ -1,5 +1,8 @@
+from types import SimpleNamespace
+
 import pytest
 
+from app.modules.patients import service
 from tests.conftest import MONDAY, refused
 
 JPG, PNG, WEBP, PDF = b"\xff\xd8\xff\xe0rest", b"\x89PNG\r\n\x1a\nrest", b"RIFF\0\0\0\0WEBPrest", b"%PDF-1.7 rest"
@@ -105,6 +108,13 @@ def test_bad_files_leave_nothing_behind(clinic, settings):
     refused(upload(clinic, patient, JPG, kind="virus"), "invalid")
     refused(upload(clinic, 999, JPG), "not_found")
     assert len(list(settings.files_dir.iterdir())) == 1
+
+
+def test_no_uploads_when_the_disk_is_almost_full(clinic, settings, monkeypatch):
+    patient = clinic.patient()
+    monkeypatch.setattr(service.shutil, "disk_usage", lambda _: SimpleNamespace(free=service.KEEP_FREE - 1))
+    assert "file" in refused(upload(clinic, patient, JPG), "invalid")["fields"]
+    assert list(settings.files_dir.iterdir()) == []
 
 
 def test_a_stream_without_a_length_is_cut_off_too(clinic):

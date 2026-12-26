@@ -1,16 +1,19 @@
 import { CheckCircleIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
+import { useMe } from '@/api/auth'
 import { type Due, useDues } from '@/api/money'
 import { type Column, DataList } from '@/components/shared/data-list'
 import { Money } from '@/components/shared/money'
 import { Phone } from '@/components/shared/phone'
 import { EmptyState, ListSkeleton, QueryView } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
+import { followupMessage } from '@/features/followups/followup-text'
 import { useReadOnly } from '@/hooks/use-read-only'
 import { formatPhone } from '@/lib/phone'
 
 /** Everyone who still owes money, the largest amount first. */
 export function DuesList({ onPay }: { onPay: (patientId: number) => void }) {
+  const me = useMe()
   const query = useDues()
   const readOnly = useReadOnly()
 
@@ -21,6 +24,9 @@ export function DuesList({ onPay }: { onPay: (patientId: number) => void }) {
     >
       {due.full_name}
     </Link>
+  )
+  const contact = (due: Due) => (
+    <Phone phone={due.phone} name={due.full_name} variant="icons" message={followupMessage('dues', due.full_name, me.clinic.name)} />
   )
   const payButton = (due: Due) => (
     <Button variant="secondary" className="max-md:flex-1" disabled={readOnly} onClick={() => onPay(due.patient_id)}>
@@ -36,7 +42,7 @@ export function DuesList({ onPay }: { onPay: (patientId: number) => void }) {
       align: 'right',
       cell: (due) => (
         <div className="-my-1 flex justify-end gap-2">
-          <Phone phone={due.phone} name={due.full_name} variant="icons" />
+          {contact(due)}
           {payButton(due)}
         </div>
       ),
@@ -68,7 +74,7 @@ export function DuesList({ onPay }: { onPay: (patientId: number) => void }) {
                 </div>
                 <div className="mt-2 flex gap-2">
                   {payButton(due)}
-                  <Phone phone={due.phone} name={due.full_name} variant="icons" />
+                  {contact(due)}
                 </div>
               </>
             )}

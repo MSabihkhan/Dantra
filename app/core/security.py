@@ -30,16 +30,20 @@ SESSION_HOURS = 12
 # ----- Passwords -----
 _hasher = PasswordHasher()
 _NOBODY = _hasher.hash(secrets.token_urlsafe(16))
+# One check takes 64 MB on purpose. Without a limit, 40 login tries at once would take 2.4 GB and stop a small server.
+_hashing = threading.BoundedSemaphore(2)
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hashing:
+        return _hasher.hash(password)
 
 
 def password_matches(password_hash: str | None, password: str) -> bool:
     """Does the same work for an unknown user (no hash), so timing does not reveal usernames."""
     try:
-        return _hasher.verify(password_hash or _NOBODY, password) and password_hash is not None
+        with _hashing:
+            return _hasher.verify(password_hash or _NOBODY, password) and password_hash is not None
     except (VerificationError, InvalidHashError):
         return False
 

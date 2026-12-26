@@ -100,8 +100,8 @@ create trigger platform_audit_staff after update on core_staff
 begin
   insert into platform_audit_log (clinic_id, table_name, row_id, action, old_row, new_row, user_id, actor)
   select new.clinic_id, 'core_staff', new.id, 'UPDATE',
-         json_object('full_name', old.full_name, 'role', old.role, 'takes_patients', old.takes_patients, 'active', old.active),
-         json_object('full_name', new.full_name, 'role', new.role, 'takes_patients', new.takes_patients, 'active', new.active),
+         json_object('full_name', old.full_name, 'email', old.email, 'role', old.role, 'takes_patients', old.takes_patients, 'active', old.active),
+         json_object('full_name', new.full_name, 'email', new.email, 'role', new.role, 'takes_patients', new.takes_patients, 'active', new.active),
          user_id, actor from platform_context;
 end;
 

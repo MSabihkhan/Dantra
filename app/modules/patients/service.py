@@ -1,5 +1,6 @@
 import re
 import secrets
+import shutil
 from pathlib import Path
 from typing import BinaryIO
 
@@ -9,6 +10,7 @@ from app.core.permissions import PermissionPolicy
 from app.modules.patients.repository import PatientRepository
 
 MAX_FILE = 10 * 1024 * 1024
+KEEP_FREE = 2 * 1024 ** 3  # the database is on the same disk, and must always be able to save
 FILE_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf"}
 
 
@@ -89,11 +91,13 @@ class PatientService(BaseService[PatientRepository]):
         extension = detect_type(content)
         if extension is None:
             raise invalid("file", "Only JPG, PNG, WebP and PDF files can be added.")
+        self.settings.files_dir.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(self.settings.files_dir).free < KEEP_FREE:
+            raise invalid("file", "There is no room for more files right now. Please tell us.")
         path = self.settings.files_dir / (secrets.token_hex(16) + extension)
         try:
             with self.write() as repo:
                 repo.patient(patient_id)
-                path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
                 return {"id": repo.add_file(patient_id, self.principal.staff_id, kind, path.name, note)}
         except BaseException:

@@ -45,7 +45,7 @@ The first line copies the **database only**; the last one copies the X-rays and 
 
 ## Deploy
 1. Back up.
-2. If the change adds or alters tables, the existing database needs that SQL run once, by hand. The app does **not** do it by itself. Check [DECISIONS.md](../DECISIONS.md) or ask the developer.
+2. If the change adds or alters tables, the existing database needs that SQL run once, by hand (the files in `deploy/updates/`). The app does **not** do it by itself. Check [DECISIONS.md](../DECISIONS.md) or ask the developer.
 3. On GitHub: **Actions > Deploy > Run workflow**, branch `main`.
 4. Wait for green, then open `https://<your address>/api/v1/health`. It must show `{"ok":true}`. Log in and open one patient.
 

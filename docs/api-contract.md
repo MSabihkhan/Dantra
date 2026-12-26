@@ -59,9 +59,9 @@ It makes the clinic, one branch ("Main branch") and its owner, on tier `trial` u
 | GET /chairs | ODR | `branch_id?` | `[{id, branch_id, name, active}]` |
 | POST /chairs | O | `branch_id, name` | Chair |
 | PATCH /chairs/{id} | O | `name, active` | Chair |
-| GET /staff | ODR | | `[{id, full_name, phone?, role, takes_patients, active, username?}]` |
-| POST /staff | O | `full_name, phone?, role, takes_patients, username, temporary_password` | Staff |
-| PATCH /staff/{id} | O | `full_name, phone?, role, takes_patients, active` (deactivating signs them out; the last active owner cannot be removed) | Staff |
+| GET /staff | ODR | | `[{id, full_name, phone?, email?, role, takes_patients, active, username?}]` (`email`: the dentist's morning email goes there) |
+| POST /staff | O | `full_name, phone?, email?, role, takes_patients, username, temporary_password` | Staff |
+| PATCH /staff/{id} | O | `full_name, phone?, email?, role, takes_patients, active` (deactivating signs them out; the last active owner cannot be removed) | Staff |
 | POST /staff/{id}/reset-password | O | `temporary_password` | 204 (must change at next login; also turns off 2-step) |
 | GET /working-hours | ODR | `dentist_id?` | current and future rows `[{id, dentist_id, branch_id, weekday (1=Mon), start_time "HH:MM", end_time, valid_from, valid_to?}]` |
 | PUT /working-hours/{dentist_id} | O | `branch_id, valid_from, hours: [{weekday, start_time, end_time}]`; replaces that dentist's timetable from that date | rows |

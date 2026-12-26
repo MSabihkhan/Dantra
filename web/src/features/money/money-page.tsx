@@ -112,7 +112,7 @@ function DayView({ day, today, onChangeDay }: { day: string; today: string; onCh
         )}
       </div>
 
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-x-10 gap-y-8 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <aside className="lg:order-2">
           <QueryView query={report} skeleton={<Skeleton className="h-64" />}>
             {(data) => (
@@ -124,7 +124,7 @@ function DayView({ day, today, onChangeDay }: { day: string; today: string; onCh
           </QueryView>
         </aside>
 
-        <div className="grid content-start gap-8">
+        <div className="grid grid-cols-1 content-start gap-8">
           <Section title="Payments">
             <QueryView
               query={payments}

@@ -15,8 +15,8 @@ insert into core_branches (clinic_id, name, address, phone)
 values (:clinic, :name, :address, :phone) returning id;
 
 -- name: create_staff | Add a staff member
-insert into core_staff (clinic_id, full_name, phone, role, takes_patients)
-values (:clinic, :name, :phone, :role, :takes_patients) returning id;
+insert into core_staff (clinic_id, full_name, phone, email, role, takes_patients)
+values (:clinic, :name, :phone, :email, :role, :takes_patients) returning id;
 
 -- name: add_signup | Contact email of a clinic that registered itself
 insert into signup_signups (clinic_id, email) values (:clinic, :email) returning clinic_id;
@@ -49,17 +49,17 @@ update core_branches set name = :name, address = :address, phone = :phone
 where clinic_id = :clinic and id = :branch returning id;
 
 -- name: list_staff | Staff with their usernames
-select s.id, s.full_name, s.phone, s.role, s.takes_patients, s.active, u.username
+select s.id, s.full_name, s.phone, s.email, s.role, s.takes_patients, s.active, u.username
 from core_staff s left join auth_users u on u.staff_id = s.id
 where s.clinic_id = :clinic order by s.active desc, s.full_name;
 
 -- name: get_staff | One staff member
-select s.id, s.full_name, s.phone, s.role, s.takes_patients, s.active, u.username
+select s.id, s.full_name, s.phone, s.email, s.role, s.takes_patients, s.active, u.username
 from core_staff s left join auth_users u on u.staff_id = s.id
 where s.clinic_id = :clinic and s.id = :staff;
 
 -- name: update_staff | Edit or deactivate a staff member
-update core_staff set full_name = :full_name, phone = :phone, role = :role,
+update core_staff set full_name = :full_name, phone = :phone, email = :email, role = :role,
                       takes_patients = :takes_patients, active = :active
 where clinic_id = :clinic and id = :staff returning id;
 

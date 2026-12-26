@@ -1,4 +1,6 @@
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -190,3 +192,23 @@ def test_usernames_are_unique_across_clinics(clinic):
     answer = other.call("POST", "/staff", {"full_name": "X", "role": "dentist", "takes_patients": True, "username": "DESK",
                                            "temporary_password": "temporary-1"})
     assert "username" in refused(answer, "already_exists")["message"]
+
+
+def test_only_two_password_checks_run_at_once(monkeypatch):
+    """Each one takes 64 MB, so a flood of logins must wait in line instead of filling the server's memory."""
+    running, most, lock = 0, 0, threading.Lock()
+
+    def slow_verify(*_):
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(0.02)
+        with lock:
+            running -= 1
+        return True
+
+    monkeypatch.setattr(security, "_hasher", SimpleNamespace(verify=slow_verify))
+    with ThreadPoolExecutor(10) as pool:
+        assert all(pool.map(lambda _: security.password_matches("a hash", "a password"), range(10)))
+    assert most == 2

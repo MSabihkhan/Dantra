@@ -1,13 +1,14 @@
 import { ArrowRightIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { useMe } from '@/api/auth'
 import { errorMessage, hasCode } from '@/api/client'
 import { type ChangeRequest, type Slot, useAcceptRequest } from '@/api/schedule'
 import { MedicalAlert } from '@/components/shared/medical-alert'
 import { Phone } from '@/components/shared/phone'
 import { Button } from '@/components/ui/button'
 import { ClashNotice } from '@/features/booking/clash-notice'
-import { visitReason } from '@/features/visits/visit-text'
+import { aboutMessage, visitReason } from '@/features/visits/visit-text'
 import { useNow } from '@/hooks/use-now'
 import { useReadOnly } from '@/hooks/use-read-only'
 import { formatDayTime, minutesBetween } from '@/lib/datetime'
@@ -23,6 +24,7 @@ interface RequestRowProps {
 }
 export function RequestRow({ request, onAnswered, onGone }: RequestRowProps) {
   const { visit, kind, message } = request
+  const me = useMe()
   const now = useNow()
   const readOnly = useReadOnly()
   const accept = useAcceptRequest()
@@ -56,7 +58,12 @@ export function RequestRow({ request, onAnswered, onGone }: RequestRowProps) {
           <p className="text-sm text-muted-foreground">{visitReason(visit)}</p>
           <MedicalAlert text={visit.medical_alerts} className="mt-1" />
         </div>
-        <Phone phone={visit.phone} name={visit.patient} variant="icons" />
+        <Phone
+          phone={visit.phone}
+          name={visit.patient}
+          variant="icons"
+          message={aboutMessage({ name: visit.patient, clinic: me.clinic.name, startsAt: visit.starts_at })}
+        />
       </header>
 
       <dl className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-lg bg-muted px-3 py-3 text-sm">

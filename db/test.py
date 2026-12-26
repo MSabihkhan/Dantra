@@ -41,7 +41,7 @@ def at(time, day="2027-01-04"):  # 2027-01-04 is a Monday
 
 C = one("create_clinic", name="Test Dental")["id"]
 B = one("create_branch", clinic=C, name="Johar Town", address=None, phone=None)["id"]
-staff = lambda n, r, t: one("create_staff", clinic=C, name=n, phone=None, role=r, takes_patients=t)["id"]
+staff = lambda n, r, t: one("create_staff", clinic=C, name=n, phone=None, email=None, role=r, takes_patients=t)["id"]
 desk, d1, d2 = staff("Reception", "receptionist", 0), staff("Dr A", "owner", 1), staff("Dr B", "dentist", 1)
 q("set_actor", user=desk, actor="staff")
 chair = lambda n: one("create_chair", clinic=C, branch=B, name=n)["id"]
@@ -69,7 +69,7 @@ q("update_branch", clinic=C, branch=B, name="Johar Town", address="Main Boulevar
 ok(one("get_branch", clinic=C, branch=B) == q("list_branches", clinic=C)[0], "branches")
 q("update_chair", clinic=C, chair=ch2, name="Chair 2", active=1)
 ok(one("get_chair", clinic=C, chair=ch2) in q("list_chairs", clinic=C, branch=B), "chairs")
-q("update_staff", clinic=C, staff=desk, full_name="Reception", phone="+923001112233", role="receptionist",
+q("update_staff", clinic=C, staff=desk, full_name="Reception", phone="+923001112233", email=None, role="receptionist",
   takes_patients=0, active=1)
 ok(one("get_staff", clinic=C, staff=desk) in q("list_staff", clinic=C), "staff")
 ok(one("active_owners", clinic=C)["owners"] == 1, "active owners are counted")

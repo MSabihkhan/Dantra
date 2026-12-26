@@ -123,7 +123,11 @@ function PatientView({ patient }: { patient: Patient }) {
               </Link>
             )}
           </Button>
-          <Phone phone={patient.phone} name={patient.full_name} />
+          <Phone
+            phone={patient.phone}
+            name={patient.full_name}
+            message={`Assalam o Alaikum ${patient.full_name.split(' ')[0]}, this is ${me.clinic.name}.`}
+          />
           <PortalLinkButton patient={patient} />
         </div>
         {!patient.contact_consent && (

@@ -28,9 +28,12 @@ const ROLES: { value: Role; about: string }[] = [
   { value: 'owner', about: 'Can do and see everything, also settings and reports.' },
 ]
 
+const MORNING = 'Today’s visits arrive here every morning, 1 hour before work starts. We switch emails on for each clinic.'
+
 const fields = {
   full_name: z.string().trim().min(2, 'Write the full name.'),
   phone: z.string().refine((v) => !v.trim() || v.replace(/\D/g, '').length >= 10, 'Write the full phone number, like 0300 1234567.'),
+  email: z.union([z.literal(''), z.email('Check the email address.')]),
   role: z.enum(['owner', 'dentist', 'receptionist']),
   takes_patients: z.boolean(),
 }
@@ -88,9 +91,9 @@ export function AddStaffSheet({ onClose }: { onClose: () => void }) {
   const create = useCreateStaff()
   const [problem, setProblem] = useState<string | null>(null)
   const [added, setAdded] = useState<{ person: Staff; password: string } | null>(null)
-  const form = useForm<StaffCreate & { phone: string }>({
+  const form = useForm<StaffCreate & { phone: string; email: string }>({
     resolver: zodResolver(addSchema),
-    defaultValues: { full_name: '', phone: '', role: 'receptionist', takes_patients: false, username: '', temporary_password: '' },
+    defaultValues: { full_name: '', phone: '', email: '', role: 'receptionist', takes_patients: false, username: '', temporary_password: '' },
   })
   const { errors, dirtyFields } = form.formState
   const takesPatients = useWatch({ control: form.control, name: 'takes_patients' })
@@ -98,11 +101,11 @@ export function AddStaffSheet({ onClose }: { onClose: () => void }) {
   const submit = form.handleSubmit(async (values) => {
     setProblem(null)
     try {
-      const person = await create.mutateAsync({ ...values, phone: orNull(values.phone) })
+      const person = await create.mutateAsync({ ...values, phone: orNull(values.phone), email: orNull(values.email) })
       setAdded({ person, password: values.temporary_password })
     } catch (error) {
       if (hasCode(error, 'already_exists')) return form.setError('username', { message: errorMessage(error) }, { shouldFocus: true })
-      setProblem(showFormError(error, form.setError, ['full_name', 'phone', 'role', 'username', 'temporary_password']))
+      setProblem(showFormError(error, form.setError, ['full_name', 'phone', 'email', 'role', 'username', 'temporary_password']))
     }
   })
 
@@ -146,6 +149,9 @@ export function AddStaffSheet({ onClose }: { onClose: () => void }) {
         </FormField>
         <FormField label="Phone" optional error={errors.phone?.message}>
           {(field) => <Input {...field} {...form.register('phone')} type="tel" autoComplete="off" placeholder="0300 1234567" />}
+        </FormField>
+        <FormField label="Email" optional hint={takesPatients ? MORNING : undefined} error={errors.email?.message}>
+          {(field) => <Input {...field} {...form.register('email')} type="email" autoComplete="off" autoCapitalize="none" />}
         </FormField>
         <Controller
           control={form.control}
@@ -201,6 +207,7 @@ export function EditStaffSheet({ person, isMe, onClose }: EditStaffSheetProps) {
     defaultValues: {
       full_name: person.full_name,
       phone: person.phone ? formatPhone(person.phone) : '',
+      email: person.email ?? '',
       role: person.role,
       takes_patients: person.takes_patients,
     },
@@ -209,7 +216,7 @@ export function EditStaffSheet({ person, isMe, onClose }: EditStaffSheetProps) {
   const takesPatients = useWatch({ control: form.control, name: 'takes_patients' })
 
   const save = (values: z.infer<typeof editSchema>, active: boolean) =>
-    update.mutateAsync({ id: person.id, ...values, phone: orNull(values.phone), active })
+    update.mutateAsync({ id: person.id, ...values, phone: orNull(values.phone), email: orNull(values.email), active })
 
   const submit = form.handleSubmit(async (values) => {
     setProblem(null)
@@ -218,7 +225,7 @@ export function EditStaffSheet({ person, isMe, onClose }: EditStaffSheetProps) {
       toast.success('Saved')
       onClose()
     } catch (error) {
-      setProblem(showFormError(error, form.setError, ['full_name', 'phone', 'role']))
+      setProblem(showFormError(error, form.setError, ['full_name', 'phone', 'email', 'role']))
     }
   })
 
@@ -228,6 +235,7 @@ export function EditStaffSheet({ person, isMe, onClose }: EditStaffSheetProps) {
       id: person.id,
       full_name: person.full_name,
       phone: person.phone,
+      email: person.email,
       role: person.role,
       takes_patients: person.takes_patients,
       active,
@@ -254,6 +262,9 @@ export function EditStaffSheet({ person, isMe, onClose }: EditStaffSheetProps) {
         </FormField>
         <FormField label="Phone" optional error={errors.phone?.message}>
           {(field) => <Input {...field} {...form.register('phone')} type="tel" autoComplete="off" placeholder="0300 1234567" />}
+        </FormField>
+        <FormField label="Email" optional hint={takesPatients ? MORNING : undefined} error={errors.email?.message}>
+          {(field) => <Input {...field} {...form.register('email')} type="email" autoComplete="off" autoCapitalize="none" />}
         </FormField>
         <Controller
           control={form.control}

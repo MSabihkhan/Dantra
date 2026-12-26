@@ -163,8 +163,8 @@ function LoadedForm({ patient, openJobs, startJobId, walkIn, onLater, onChangePa
   }
 
   return (
-    <div className="grid gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-      <div className="grid content-start gap-7">
+    <div className="grid gap-x-10 gap-y-7 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div className="grid grid-cols-1 content-start gap-7">
         <div className="flex items-start justify-between gap-3 border-b pb-4">
           <div className="min-w-0">
             <PatientSummary patient={patient} />
@@ -262,7 +262,7 @@ function LoadedForm({ patient, openJobs, startJobId, walkIn, onLater, onChangePa
         </Section>
       </div>
 
-      <div className="grid content-start gap-5">
+      <div className="grid grid-cols-1 content-start gap-5">
         {!walkIn && (
           <Section title="Time">
             {dentistId ? (

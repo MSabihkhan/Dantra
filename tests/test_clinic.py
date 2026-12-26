@@ -16,9 +16,14 @@ def test_branches_and_chairs(clinic):
 
 def test_staff(clinic):
     row = clinic.get("/staff")[0]
-    assert set(row) == {"id", "full_name", "phone", "role", "takes_patients", "active", "username"}
+    assert set(row) == {"id", "full_name", "phone", "email", "role", "takes_patients", "active", "username"}
     answer = clinic.call("PATCH", f"/staff/{clinic.desk_id}", {"phone": "0321-4567890"}).json()
     assert answer["phone"] == "+923214567890" and answer["username"] == "desk"
+    change = lambda **data: clinic.call("PATCH", f"/staff/{clinic.dentist_id}", data)
+    assert change(email="dr@example.com").json()["email"] == "dr@example.com"
+    assert change(phone="0321-4567890").json()["email"] == "dr@example.com"  # what is left out stays
+    assert change(email="no address").status_code == 422
+    assert change(email=None).json()["email"] is None
 
 
 def test_the_last_active_owner_stays(clinic):

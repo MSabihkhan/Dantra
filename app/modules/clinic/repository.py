@@ -26,15 +26,16 @@ class ClinicRepository(BaseRepository):
     def all_staff(self) -> list[dict]:
         return self.all("list_staff")
 
-    def add_staff(self, full_name: str, phone: str | None, role: str, takes_patients: bool) -> int:
-        return self.one("create_staff", name=full_name, phone=phone, role=role, takes_patients=takes_patients)["id"]
+    def add_staff(self, full_name: str, phone: str | None, email: str | None, role: str, takes_patients: bool) -> int:
+        return self.one("create_staff", name=full_name, phone=phone, email=email, role=role,
+                        takes_patients=takes_patients)["id"]
 
     def add_login(self, staff_id: int, username: str, password_hash: str, must_change: bool) -> None:
         self.one("create_user", staff=staff_id, username=username, password_hash=password_hash, must_change=must_change)
 
     def update_staff(self, staff: dict) -> None:
         self.must("update_staff", staff=staff["id"], **{k: staff[k] for k in (
-            "full_name", "phone", "role", "takes_patients", "active")})
+            "full_name", "phone", "email", "role", "takes_patients", "active")})
 
     def active_owners(self) -> int:
         return self.one("active_owners")["owners"]

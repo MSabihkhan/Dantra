@@ -32,6 +32,8 @@ Short record. Update it when a decision changes. Visual version: [docs/db-design
 | 2026-12-25 | Moving a visit drops its old override reason | A moved emergency could land on a busy dentist unnoticed |
 | 2026-12-25 | **Clinics can sign themselves up** at `/signup`: 30 free days, then 3 days' grace, then read-only | Sabih's price: first month free, then Rs 4,999 a month for a clinic, shown on the website's `/pricing`. Off until switched on at `/admin`; the days are `DENTAL_TRIAL_DAYS` |
 | 2026-12-25 | Setup is 4 short steps (clinic, team, hours, prices) that can be left and continued | What is missing is read from the clinic's real data, so nothing extra is stored |
+| 2026-12-26 | **Morning email to each dentist**, 1 hour before their first shift, with today's visits; time in `DENTAL_MORNING_MINUTES` | Sabih's idea. It names the patient and the treatment, but phone numbers, complaints and medical details stay in the app. Needs an email address in Settings > Staff, and only goes to clinics in `DENTAL_EMAIL_CLINICS` |
+| 2026-12-26 | **Walkthrough video for clinics** (4 min, 8 parts, captions) at `/learn` on the website. Made by `video/walkthrough/` from real screens with made-up patients | Sabih wants one thing to give clients to learn from. When a screen changes a lot, record it again |
 
 ## Look
 2026-12-25, Sabih's choice: **cobalt and lime**, light by default. Each person can pick Dark or Same as device; the choice stays on that device. Cobalt `#2447d8` for buttons and links, lime `#d7f56b` only to catch the eye, off-white `#fafbf7` behind. Status colors stay green, amber, blue and red. All set in `web/src/index.css`.
@@ -92,6 +94,11 @@ Backend `app/`, screens `web/`, email add-on `addons/`. Shared contract: [docs/a
 
 ## Left out of v1 on purpose
 Invoices with tax numbers, prescriptions, lab work, inventory, new bookings made by patients online, automatic WhatsApp or SMS.
+
+## Safety limits (full test, 25 December 2026)
+- Only two password checks run at once. Each takes 64 MB, so 40 logins together used 2.4 GB; now about 220 MB. The rest wait in line.
+- No new files when the disk has less than 2 GB free, so the database can always save.
+- Known and accepted for now: sign-up does not check that an email or phone is real, `/admin` has no 2-step login, and 5 wrong passwords lock a username for 15 minutes, also when a stranger types them.
 
 ## Moving to Postgres (later)
 - Clash triggers become `EXCLUDE USING gist` constraints.
